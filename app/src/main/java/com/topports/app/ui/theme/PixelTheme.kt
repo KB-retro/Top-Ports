@@ -53,14 +53,15 @@ private fun c(hex: Long) = Color(0xFF000000 or hex)
 
 /** Paletas de colores elegibles en Ajustes (en la interfaz, "Paleta de colores"). */
 enum class AppTheme(val label: String, val palette: PxPalette) {
-    // Los colores de la web del Sorteo HoF (Patrulla Retro): violeta muy oscuro, neón morado,
-    // títulos dorados y detalles en cian y rosa.
+    // Los colores de la web del Sorteo HoF (Patrulla Retro): violeta muy oscuro, neón morado en
+    // los recuadros, títulos dorados, cian en campos y botones, y rosa en lo marcado (el "naranja"
+    // es el color de lo elegido en toda la app: la pestaña activa de la web es rosa).
     HOF(
         "HoF",
         PxPalette(
             black = c(0x000000), night = c(0x000000), navy = c(0x0C0822), navyDark = c(0x020617),
             purple = c(0xA855F7), darkGreen = c(0x16A34A), brown = c(0xD97706), darkGrey = c(0x475569),
-            grey = c(0x94A3B8), white = c(0xF8FAFC), red = c(0xEF4444), orange = c(0xF59E0B),
+            grey = c(0x94A3B8), white = c(0xF8FAFC), red = c(0xEF4444), orange = c(0xEC4899),
             yellow = c(0xFDE68A), green = c(0x22C55E), blue = c(0x22D3EE), lavender = c(0xC4B5FD),
             pink = c(0xEC4899),
             focus = c(0xFBBF24),
@@ -237,6 +238,9 @@ object Px {
     /** Animación al cambiar de pestaña, abrir un juego o abrir la app. */
     var anim by mutableStateOf(UiAnim.FADE)
 
+    /** Líneas de tele antigua del tema Recreativa (Ajustes → Temas, como el botón CRT de la web). */
+    var crt by mutableStateOf(true)
+
     /** Tema: estilo de interfaz (letras, marcos, barras y fondo); se combina con cualquier paleta ([theme]). */
     var style by mutableStateOf(UiStyle.WAVES)
     private val p get() = theme.palette
@@ -381,6 +385,10 @@ data class StyleSpec(
     val backdrop: Backdrop = Backdrop.NONE,
     /** Marca delante de los títulos de sección; null = cuadrado. */
     val marker: String? = null,
+    /** Títulos con brillo dorado y secciones con la letra de los títulos (web del HoF). */
+    val glow: Boolean = false,
+    /** Líneas de tele antigua por encima de toda la app (se pueden quitar en Ajustes). */
+    val crt: Boolean = false,
 ) {
     /**
      * Relleno lateral de los botones pequeños. Compensa el grosor del marco (y la sombra) de cada
@@ -424,7 +432,7 @@ enum class UiStyle(val label: String, val description: String, val spec: StyleSp
             title = lineTitle(10.5f), heading = lineHeading(8.5f), label = lineLabel(12f),
             tiny = lineTiny(10f), body = lineBody(15f), small = lineSmall(13.5f),
             headSpacing = 0.04f, uppercase = false, frame = FrameKind.ARCADE, stroke = 2.dp, radius = 8.dp,
-            blocks = false, backdrop = Backdrop.CITY, marker = "▶",
+            blocks = false, backdrop = Backdrop.CITY, marker = "▶", glow = true, crt = true,
         ),
     ),
     WAVES(
@@ -558,6 +566,8 @@ object PxText {
     private fun head(t: TextSize) = TextStyle(
         fontFamily = s.headFont, fontWeight = s.headWeight, fontSize = t.size, lineHeight = t.line,
         letterSpacing = s.headSpacing.em, color = Px.white,
+        // Como los títulos de la web del HoF: brillo dorado alrededor.
+        shadow = if (s.glow) androidx.compose.ui.graphics.Shadow(Px.yellow.copy(alpha = 0.55f), blurRadius = 10f) else null,
     )
 
     private fun label(t: TextSize) = TextStyle(

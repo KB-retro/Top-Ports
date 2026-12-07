@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
         Px.theme = AppTheme.fromName(prefs.getString("theme", null))
         Px.style = UiStyle.fromName(prefs.getString("uiStyle", null))
         Px.anim = UiAnim.fromName(prefs.getString("anim", null))
+        Px.crt = prefs.getBoolean("crt", true)
         RetroSound.enabled = prefs.getBoolean("sounds", true)
         RetroSound.type = RetroSound.SoundType.fromName(prefs.getString("soundType", null))
         ChipMusic.init(this)

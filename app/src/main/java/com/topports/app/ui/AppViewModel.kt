@@ -251,12 +251,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().apply {
             listOf(
                 "theme", "uiStyle", "anim", "sounds", "soundSoft", "soundType", "music", "swapAB", "sort",
-                "autoExtract", "maxParallel", "wifiOnly", "hideInstalled", "resumeOnBoot", "keepScreenOn",
+                "autoExtract", "maxParallel", "wifiOnly", "hideInstalled", "resumeOnBoot", "keepScreenOn", "crt",
             ).forEach { remove(it) }
         }.apply()
         Px.theme = AppTheme.fromName(null)
         Px.style = UiStyle.fromName(null)
         Px.anim = UiAnim.fromName(null)
+        Px.crt = true
         sounds = true
         RetroSound.enabled = true
         soundType = RetroSound.SoundType.SOFT
@@ -319,7 +320,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         "theme" to "string", "uiStyle" to "string", "anim" to "string", "sounds" to "bool",
         "soundType" to "string", "music" to "int", "swapAB" to "bool",
         "autoExtract" to "bool", "maxParallel" to "int", "wifiOnly" to "bool", "hideInstalled" to "bool",
-        "resumeOnBoot" to "bool", "keepScreenOn" to "bool", "favorites" to "set", "favoriteTitles" to "set", "searchHistory" to "string",
+        "resumeOnBoot" to "bool", "keepScreenOn" to "bool", "crt" to "bool", "favorites" to "set", "favoriteTitles" to "set", "searchHistory" to "string",
         "seenAnnouncement" to "long",
     )
 
@@ -354,6 +355,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setStyle(style: UiStyle) {
         Px.style = style
         prefs.edit().putString("uiStyle", style.name).apply()
+    }
+
+    /** Líneas de tele antigua del tema Recreativa (como el botón CRT de la web del HoF). */
+    fun setCrt(on: Boolean) {
+        Px.crt = on
+        prefs.edit().putBoolean("crt", on).apply()
     }
 
     /** Paleta de colores; se aplica al momento y se recuerda. */

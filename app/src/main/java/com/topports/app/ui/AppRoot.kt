@@ -73,11 +73,13 @@ import com.topports.app.ui.theme.Px
 import com.topports.app.ui.theme.PxText
 import org.drinkless.tdlib.TdApi
 import com.topports.app.ui.components.pxBackdrop
+import com.topports.app.ui.components.pxCrtOverlay
 
 @Composable
 fun AppRoot(vm: AppViewModel = viewModel()) {
     val auth by vm.auth.collectAsStateWithLifecycle()
-    Box(Modifier.fillMaxSize()) {
+    // Líneas de tele antigua por encima de todo en el tema Recreativa (si no se han quitado).
+    Box(Modifier.fillMaxSize().pxCrtOverlay()) {
         // Fondo del tema en su propia capa: si está animado (Ondas, Neón) solo se repinta él, no
         // toda la app en cada fotograma.
         Box(Modifier.fillMaxSize().graphicsLayer().pxBackdrop())

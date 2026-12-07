@@ -257,23 +257,41 @@ private fun DrawScope.drawNeon(fill: Color, border: Color, t: Float, r: Float, b
  */
 private fun DrawScope.drawArcade(fill: Color, border: Color, t: Float, r: Float, box: Size) {
     val dark = fill.luminance() < 0.3f
-    val tube = when {
-        !dark -> fill
-        border == Px.white -> Px.purple
-        border == Px.black -> Px.lavender
-        else -> border
+    val cr = CornerRadius(r)
+    if (!dark) {
+        // Botón de color (como "Lista de participantes"): degradado de arriba abajo, filo claro
+        // del mismo color y un poco de brillo.
+        drawRoundRect(fill.copy(alpha = 0.25f), Offset.Zero, box, CornerRadius(r + t))
+        val o = Offset(t / 2, t / 2)
+        val inner = Size(box.width - t, box.height - t)
+        drawRoundRect(
+            Brush.verticalGradient(listOf(lerp(fill, Color.White, 0.12f), lerp(fill, Color.Black, 0.22f))),
+            o, inner, cr,
+        )
+        drawRoundRect(lerp(fill, Color.White, 0.5f), o, inner, cr, style = Stroke(t * 0.75f))
+        return
     }
+    if (border == Px.black) {
+        // Botón oscuro o campo (como los buscadores de la web): fondo casi negro y filo cian fino.
+        val o = Offset(t / 2, t / 2)
+        val inner = Size(box.width - t, box.height - t)
+        drawRoundRect(fill.copy(alpha = 0.85f), o, inner, CornerRadius(r * 0.6f))
+        drawRoundRect(Px.blue.copy(alpha = 0.55f), o, inner, CornerRadius(r * 0.6f), style = Stroke(t * 0.6f))
+        return
+    }
+    // Recuadro (como las tarjetas de la web): violeta casi opaco, filo oscuro, borde de neón
+    // (morado, o el color del aviso) con brillo fuera y dentro.
+    val tube = if (border == Px.white) Px.purple else border
     val edge = 2.dp.toPx()
-    // Filo oscuro (box-shadow 0 0 0 2px #1e1b4b) y brillo hacia fuera.
-    drawRoundRect(tube.copy(alpha = 0.18f), Offset.Zero, box, CornerRadius(r + edge))
+    drawRoundRect(tube.copy(alpha = 0.14f), Offset.Zero, box, CornerRadius(r + edge))
     drawRoundRect(Color(0xFF1E1B4B), Offset(edge / 2, edge / 2), Size(box.width - edge, box.height - edge), CornerRadius(r + edge / 2))
     val inset = Offset(edge, edge)
     val inner = Size(box.width - 2 * edge, box.height - 2 * edge)
-    drawRoundRect(if (dark) fill.copy(alpha = 0.9f) else fill, inset, inner, CornerRadius(r))
-    // Brillo hacia dentro (inset 0 0 22px) y el tubo.
+    drawRoundRect(fill.copy(alpha = 0.9f), inset, inner, cr)
     val half = Offset(t / 2, t / 2)
-    drawRoundRect(tube.copy(alpha = 0.14f), inset + half, Size(inner.width - t, inner.height - t), CornerRadius(r), style = Stroke(t * 4))
-    drawRoundRect(tube, inset + half, Size(inner.width - t, inner.height - t), CornerRadius(r), style = Stroke(t))
+    val ring = Size(inner.width - t, inner.height - t)
+    drawRoundRect(tube.copy(alpha = 0.10f), inset + half, ring, cr, style = Stroke(t * 4))
+    drawRoundRect(tube, inset + half, ring, cr, style = Stroke(t))
 }
 
 /** Relieve: línea negra, luz arriba a la izquierda, sombra abajo a la derecha. */
@@ -351,6 +369,19 @@ private fun DrawScope.drawWindow(fill: Color, border: Color, t: Float, r: Float,
         Brush.verticalGradient(listOf(lerp(fill, Color.White, 0.16f), lerp(fill, Color.Black, 0.3f)), startY = j, endY = box.height - j),
         Offset(j, j), Size(box.width - 2 * j, box.height - 2 * j), CornerRadius((r - j).coerceAtLeast(0f)),
     )
+}
+
+/**
+ * Líneas de tele antigua por encima de todo (como las de la web del HoF), en los temas que las
+ * llevan y si no se han quitado en Ajustes. No tapan los toques: solo se dibujan.
+ */
+fun Modifier.pxCrtOverlay(): Modifier = composed {
+    if (!Px.style.spec.crt || !Px.crt) return@composed this
+    val lines = tileBrush(3.dp) { cell -> drawRect(Color.Black.copy(alpha = 0.16f), Offset.Zero, Size(cell, 1.dp.toPx())) }
+    drawWithContent {
+        drawContent()
+        drawRect(lines)
+    }
 }
 
 /**
@@ -482,7 +513,6 @@ fun Modifier.pxBackdrop(): Modifier = composed {
         // (background-size: cover), con las líneas de barrido de tele antigua encima.
         Backdrop.CITY -> {
             val city = ImageBitmap.imageResource(R.drawable.fondo_hof)
-            val lines = tileBrush(3.dp) { cell -> drawRect(Color.Black.copy(alpha = 0.16f), Offset.Zero, Size(cell, 1.dp.toPx())) }
             background(Color.Black)
                 .drawBehind {
                     val scale = maxOf(size.width / city.width, size.height / city.height)
@@ -495,7 +525,6 @@ fun Modifier.pxBackdrop(): Modifier = composed {
                         filterQuality = FilterQuality.None,
                     )
                 }
-                .background(lines)
         }
         Backdrop.WAVES -> {
             val transition = rememberInfiniteTransition(label = "waves")
@@ -898,10 +927,15 @@ fun DialogButtons(content: @Composable () -> Unit) {
 fun SectionTitle(text: String, color: Color = Px.yellow, modifier: Modifier = Modifier) {
     Row(modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         val marker = Px.style.spec.marker
+        // Recreativa: las secciones como los títulos de la web del HoF (letra de 8 bits que brilla).
+        val glow = Px.style.spec.glow
+        val style = if (glow) {
+            PxText.heading.copy(color = color, shadow = androidx.compose.ui.graphics.Shadow(color.copy(alpha = 0.6f), blurRadius = 10f))
+        } else PxText.label.copy(color = color)
         if (marker == null) Box(Modifier.width(8.dp).height(8.dp).background(color))
         else Text(marker, style = PxText.label.copy(color = color))
         Spacer(Modifier.width(8.dp))
-        Text(text.pxCaps(), style = PxText.label.copy(color = color))
+        Text(text.pxCaps(), style = style)
     }
 }
 

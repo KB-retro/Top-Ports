@@ -590,6 +590,16 @@ fun SettingsScreen(vm: AppViewModel) {
                         UiStyle.entries.forEach { style -> StyleChip(style, selected = Px.style == style) { vm.setStyle(style) } }
                     }
                     Text(Px.style.description, style = PxText.small.copy(color = Px.white))
+                    // Como el botón "CRT ON/OFF" de la web: hay quien lee mejor sin las líneas.
+                    if (Px.style.spec.crt) {
+                        PixelButton(
+                            if (Px.crt) "📺 Líneas de tele: SÍ" else "📺 Líneas de tele: NO",
+                            onClick = { vm.setCrt(!Px.crt) },
+                            color = if (Px.crt) Px.blue else Px.navyDark,
+                            textColor = if (Px.crt) Px.black else Px.white,
+                            small = true,
+                        )
+                    }
                 }
             }
             item { SectionTitle("Animaciones", Px.green) }
