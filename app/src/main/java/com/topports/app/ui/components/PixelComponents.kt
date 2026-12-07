@@ -83,6 +83,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import com.topports.app.R
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.graphics.ImageBitmap
 import com.topports.app.ui.theme.Backdrop
 import com.topports.app.ui.theme.FocusPulse
 import com.topports.app.ui.theme.FrameKind
@@ -138,6 +144,7 @@ fun Modifier.pixelFrame(
                 FrameKind.KEYCAP -> drawKeycap(fill, border, spec.stroke.toPx(), spec.radius.toPx(), box)
                 FrameKind.TILE -> drawTile(fill, border, spec.stroke.toPx(), spec.radius.toPx(), box)
                 FrameKind.BUBBLE -> drawBubble(fill, border, spec.stroke.toPx(), spec.radius.toPx(), box)
+                FrameKind.ARCADE -> drawArcade(fill, border, spec.stroke.toPx(), spec.radius.toPx(), box)
                 FrameKind.PIXEL -> Unit
             }
             if (focused) drawFocusRing(focus, box, spec.radius.toPx())
@@ -188,6 +195,7 @@ private fun frameInset(style: UiStyle): Dp {
         FrameKind.KEYCAP -> spec.stroke
         FrameKind.TILE -> spec.stroke
         FrameKind.BUBBLE -> spec.stroke + 2.dp
+        FrameKind.ARCADE -> spec.stroke + 2.dp
     }
 }
 
@@ -241,6 +249,31 @@ private fun DrawScope.drawNeon(fill: Color, border: Color, t: Float, r: Float, b
     drawRoundRect(tube.copy(alpha = 0.12f), inset, inner, CornerRadius(r), style = Stroke(t * 6))
     drawRoundRect(tube.copy(alpha = 0.28f), inset, inner, CornerRadius(r), style = Stroke(t * 3))
     drawRoundRect(lerp(tube, Color.White, 0.35f), inset, inner, CornerRadius(r), style = Stroke(t))
+}
+
+/**
+ * Panel de la web del HoF: relleno violeta casi opaco, un filo oscuro alrededor y el borde de
+ * neón (morado si es un recuadro normal, o el color del aviso) con su brillo.
+ */
+private fun DrawScope.drawArcade(fill: Color, border: Color, t: Float, r: Float, box: Size) {
+    val dark = fill.luminance() < 0.3f
+    val tube = when {
+        !dark -> fill
+        border == Px.white -> Px.purple
+        border == Px.black -> Px.lavender
+        else -> border
+    }
+    val edge = 2.dp.toPx()
+    // Filo oscuro (box-shadow 0 0 0 2px #1e1b4b) y brillo hacia fuera.
+    drawRoundRect(tube.copy(alpha = 0.18f), Offset.Zero, box, CornerRadius(r + edge))
+    drawRoundRect(Color(0xFF1E1B4B), Offset(edge / 2, edge / 2), Size(box.width - edge, box.height - edge), CornerRadius(r + edge / 2))
+    val inset = Offset(edge, edge)
+    val inner = Size(box.width - 2 * edge, box.height - 2 * edge)
+    drawRoundRect(if (dark) fill.copy(alpha = 0.9f) else fill, inset, inner, CornerRadius(r))
+    // Brillo hacia dentro (inset 0 0 22px) y el tubo.
+    val half = Offset(t / 2, t / 2)
+    drawRoundRect(tube.copy(alpha = 0.14f), inset + half, Size(inner.width - t, inner.height - t), CornerRadius(r), style = Stroke(t * 4))
+    drawRoundRect(tube, inset + half, Size(inner.width - t, inner.height - t), CornerRadius(r), style = Stroke(t))
 }
 
 /** Relieve: línea negra, luz arriba a la izquierda, sombra abajo a la derecha. */
@@ -444,6 +477,25 @@ fun Modifier.pxBackdrop(): Modifier = composed {
             val c = Px.lavender.copy(alpha = 0.18f)
             val brush = tileBrush(18.dp, c) { cell -> drawCircle(c, 1.5.dp.toPx(), Offset(cell / 2, cell / 2)) }
             background(night).background(brush)
+        }
+        // La ciudad de noche de la web del HoF, a pantalla completa y recortada como en la web
+        // (background-size: cover), con las líneas de barrido de tele antigua encima.
+        Backdrop.CITY -> {
+            val city = ImageBitmap.imageResource(R.drawable.fondo_hof)
+            val lines = tileBrush(3.dp) { cell -> drawRect(Color.Black.copy(alpha = 0.16f), Offset.Zero, Size(cell, 1.dp.toPx())) }
+            background(Color.Black)
+                .drawBehind {
+                    val scale = maxOf(size.width / city.width, size.height / city.height)
+                    val w = city.width * scale
+                    val h = city.height * scale
+                    drawImage(
+                        city,
+                        dstOffset = IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt()),
+                        dstSize = IntSize(w.toInt(), h.toInt()),
+                        filterQuality = FilterQuality.None,
+                    )
+                }
+                .background(lines)
         }
         Backdrop.WAVES -> {
             val transition = rememberInfiniteTransition(label = "waves")

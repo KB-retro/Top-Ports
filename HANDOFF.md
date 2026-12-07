@@ -100,7 +100,7 @@ Android en local.
   - `demo_section` (`THEME`…)
   - `demo_game` (booleano)
   - `demo_gamepad` (booleano)
-  - `demo_style` (`WAVES`, `FLAT`, `RPG`, `NEON`, `BEVEL`, `KEYCAP`, `HYBRID`, `SPIRAL`), `demo_theme` (`SNES`…) y `demo_anim` (por defecto `NONE` en las capturas)
+  - `demo_style` (`ARCADE`, `WAVES`, `FLAT`, `RPG`, `NEON`, `BEVEL`, `KEYCAP`, `HYBRID`, `SPIRAL`), `demo_theme` (`HOF`, `SNES`…) y `demo_anim` (por defecto `NONE` en las capturas)
 - Lanzar el workflow a mano (Run workflow) con la casilla "Hacer también las capturas" las genera:
   - 3 pantallas × 12 formatos: 16:9, 16:10, 4:3, 1:1, 8:7, 21:9 y 21:10, en horizontal y vertical.
   - Se publican en la rama **`capturas`**, que se sobrescribe en cada ejecución y no lanza compilaciones.

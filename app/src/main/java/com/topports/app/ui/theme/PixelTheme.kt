@@ -53,7 +53,19 @@ private fun c(hex: Long) = Color(0xFF000000 or hex)
 
 /** Paletas de colores elegibles en Ajustes (en la interfaz, "Paleta de colores"). */
 enum class AppTheme(val label: String, val palette: PxPalette) {
-    // La de por defecto, primera.
+    // Los colores de la web del Sorteo HoF (Patrulla Retro): violeta muy oscuro, neón morado,
+    // títulos dorados y detalles en cian y rosa.
+    HOF(
+        "HoF",
+        PxPalette(
+            black = c(0x000000), night = c(0x000000), navy = c(0x0C0822), navyDark = c(0x020617),
+            purple = c(0xA855F7), darkGreen = c(0x16A34A), brown = c(0xD97706), darkGrey = c(0x475569),
+            grey = c(0x94A3B8), white = c(0xF8FAFC), red = c(0xEF4444), orange = c(0xF59E0B),
+            yellow = c(0xFDE68A), green = c(0x22C55E), blue = c(0x22D3EE), lavender = c(0xC4B5FD),
+            pink = c(0xEC4899),
+            focus = c(0xFBBF24),
+        ),
+    ),
     NES(
         "NES",
         PxPalette(
@@ -258,6 +270,9 @@ object FocusPulse {
     var value by mutableFloatStateOf(1f)
 }
 
+/** Letra de 8 bits de los títulos de la web del Sorteo HoF (Press Start 2P). */
+val PressStartFont = FontFamily(Font(R.font.press_start_2p))
+
 /** Pixel de 16 bits, redondeada y legible (estilo RPG). */
 val PixelifyFont = FontFamily(Font(R.font.pixelify_sans))
 
@@ -307,10 +322,13 @@ enum class FrameKind {
 
     /** Cápsula brillante (consola de 128 bits): esquinas de media altura, brillo arriba y filo claro. */
     BUBBLE,
+
+    /** Recreativa de la web del HoF: panel violeta casi opaco, filo oscuro y borde morado que brilla. */
+    ARCADE,
 }
 
 /** Decoración del fondo de la app. */
-enum class Backdrop { NONE, SCANLINES, WAVES, GRADIENT, GRID, DITHER, DOTS, SOFT, SWIRL }
+enum class Backdrop { NONE, SCANLINES, WAVES, GRADIENT, GRID, DITHER, DOTS, SOFT, SWIRL, CITY }
 
 /** Tamaño y altura de línea de un tipo de texto. */
 data class TextSize(val size: TextUnit, val line: TextUnit)
@@ -382,6 +400,7 @@ data class StyleSpec(
                 FrameKind.KEYCAP -> stroke * 2
                 FrameKind.TILE -> stroke * 2
                 FrameKind.BUBBLE -> (stroke + 2.dp) * 2
+                FrameKind.ARCADE -> (stroke + 2.dp) * 2
             }
             // 18 dp: lo que ya ocupaban marco y relleno en Ondas (8 + 1 por lado).
             return ((18.dp - frameWidth) / 2).coerceAtLeast(3.dp)
@@ -394,6 +413,20 @@ data class StyleSpec(
  * los colores (eso es la paleta).
  */
 enum class UiStyle(val label: String, val description: String, val spec: StyleSpec) {
+    ARCADE(
+        "Recreativa",
+        "Como la web del Sorteo HoF: neón morado, títulos en letra de 8 bits, la ciudad de noche y líneas de tele antigua.",
+        StyleSpec(
+            headFont = PressStartFont,
+            labelFont = FontFamily.SansSerif, labelWeight = FontWeight.Bold,
+            bodyFont = FontFamily.SansSerif, bodyFontRes = null,
+            // Press Start 2P es muy ancha: los títulos van más pequeños para caber lo mismo.
+            title = lineTitle(10.5f), heading = lineHeading(8.5f), label = lineLabel(12f),
+            tiny = lineTiny(10f), body = lineBody(15f), small = lineSmall(13.5f),
+            headSpacing = 0.04f, uppercase = false, frame = FrameKind.ARCADE, stroke = 2.dp, radius = 8.dp,
+            blocks = false, backdrop = Backdrop.CITY, marker = "▶",
+        ),
+    ),
     WAVES(
         "Ondas",
         "Suave y moderno, como XMB: letra fina, cristal, esquinas redondas y ondas de fondo.",
