@@ -207,6 +207,10 @@ Probado solo en CI y en el emulador. Falta que el usuario confirme:
 14. Capturas a pantalla completa (izquierda/derecha o L1/R1), etiqueta NUEVO (3 días) y huecos
     de carátula mientras se lee el canal por primera vez. Falta revisarlo en 8:7 y 4:3 con una
     compilación con capturas.
+15. Tema "Recreativa" + paleta "HoF" (como la web del Sorteo HoF; los últimos de cada lista, no
+    son los de por defecto): fondo de la ciudad (`drawable-nodpi/fondo_hof.webp`, sin el logo),
+    Press Start 2P en títulos, marco `FrameKind.ARCADE`, líneas de tele encima (`pxCrtOverlay`,
+    se quitan con `Px.crt` en Ajustes → Temas).
 
 ## Ideas descartadas por ahora (el usuario dijo que no, de momento)
 

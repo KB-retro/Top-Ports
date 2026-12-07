@@ -38,34 +38,6 @@ shot_key() {
   echo "  $name.png"
 }
 
-# Tema Recreativa con la paleta HoF (la de la web del Sorteo HoF) en todos los formatos.
-while read -r name w h d pad <&3; do
-  case "$name" in ""|"#"*) continue ;; esac
-  echo "== HoF $name (${w}x${h} @ ${d}dpi)"
-  adb shell wm size "${w}x${h}"
-  adb shell wm density "$d"
-  sleep 2
-  hof=(--es demo_style ARCADE --es demo_theme HOF --ez demo_gamepad "$pad")
-  shot "hof-$name-1-tienda"  --es demo_tab STORE "${hof[@]}"
-  shot "hof-$name-2-ficha"   --es demo_tab STORE --ez demo_game true "${hof[@]}"
-  shot "hof-$name-3-ajustes" --es demo_tab SETTINGS --es demo_section THEME "${hof[@]}"
-done 3<<'HOF'
-16x9-horizontal     1920 1080 400 true
-16x9-vertical       1080 1920 400 false
-16x10-horizontal    1920 1200 320 true
-4x3-horizontal      1280 960  320 true
-4x3-vertical        960  1280 320 false
-8x7                 1024 896  240 true
-1x1                 720  720  240 true
-21x9-vertical       823 1920 320 false
-rg477m              1280 960  280 true
-640x480             640  480  160 true
-HOF
-adb shell wm size 1920x1080
-adb shell wm density 400
-sleep 2
-shot_key "hof-seleccion" --es demo_tab STORE --es demo_style ARCADE --es demo_theme HOF --ez demo_gamepad true
-
 # nombre  ancho  alto  densidad  mando(true = consola)
 # La lista se lee por el descriptor 3: "adb shell" se come la entrada estándar y, si no, solo se
 # haría el primer formato.
@@ -117,6 +89,7 @@ BEVEL      MASTER_SYSTEM
 KEYCAP     GAMEBOY
 HYBRID     PSX
 SPIRAL     DREAMCAST
+ARCADE     HOF
 STYLES
 
 # Consola 4:3 como la RG477M (1280x960 a ~280 ppp): la fila de secciones de Ajustes tiene que
@@ -124,7 +97,7 @@ STYLES
 adb shell wm size 1280x960
 adb shell wm density 280
 sleep 2
-for style in WAVES FLAT RPG NEON BEVEL KEYCAP HYBRID SPIRAL; do
+for style in WAVES FLAT RPG NEON BEVEL KEYCAP HYBRID SPIRAL ARCADE; do
   shot "rg477m-$style-ajustes" --es demo_tab SETTINGS --es demo_section THEME --es demo_style "$style" --ez demo_gamepad true
 done
 
