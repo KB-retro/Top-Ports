@@ -133,6 +133,10 @@ class InstallRegistry(context: Context) {
     @Synchronized
     fun hasPendingToResume(): Boolean = allPending.any { !it.paused }
 
+    /** ¿Hay alguna descarga pendiente, aunque aún no se sepan sus ids? */
+    @Synchronized
+    fun hasAnyPending(): Boolean = allPending.isNotEmpty()
+
     private fun publishPending() {
         pending = allPending.filter { it.pkgKey !in unresolved }
     }

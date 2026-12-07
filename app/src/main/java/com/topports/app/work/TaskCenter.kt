@@ -113,8 +113,10 @@ class TaskCenter(
         for (p in installs.pendingSaves()) {
             if (p.pkgKey in _saving.value) continue
             if (!p.parts.all { (id, _) -> files[id]?.local?.isDownloadingCompleted == true }) continue
-            // Carpeta del juego en una tarjeta que no está: espera a que vuelva.
-            if (!File(p.dir).let { it.isDirectory || it.mkdirs() }) continue
+            // Carpeta en una tarjeta que no está: espera a que vuelva. Se mira la carpeta de
+            // juegos (no la del juego, que no se crea si se extrae en otro sitio) o la elegida.
+            val where = if (p.extractTo != null) File(p.extractTo) else File(p.dir).parentFile ?: File(p.dir)
+            if (!where.isDirectory && Storage.volumeOf(context, where) == null && where.path.startsWith("/storage/")) continue
             _saving.update { it + p.pkgKey }
             val unpack = autoExtract && shouldAutoExtract(p.parts.map { it.second })
             launchTask((if (unpack) "Extrayendo " else "Guardando ") + p.parts.first().second) { taskId, password ->
@@ -648,7 +650,7 @@ class TaskCenter(
      * carpeta de ahora. Los juegos ya bajados se quedan donde están.
      */
     fun setGamesDir(dir: File?): String? {
-        if (installs.pendingSaves().isNotEmpty()) return "Antes termina o cancela las descargas de TAREAS"
+        if (installs.hasAnyPending()) return "Antes termina o cancela las descargas de TAREAS"
         if (_tasks.value.any { it.running }) return "Espera a que terminen las tareas en marcha"
         if (tg.files.value.values.any { it.local.isDownloadingActive }) return "Espera a que termine la descarga en curso"
         if (dir != null) Storage.checkGamesDir(context, dir)?.let { return it }
@@ -989,11 +991,26 @@ class TaskCenter(
         return parent
     }
 
+    /**
+     * Extraer en una carpeta elegida ("/TopPorts/DKC", la del post u otra) un comprimido que ya
+     * trae esa misma carpeta ("DKC/…") la repetiría: /TopPorts/DKC/DKC. Se extrae entonces al lado.
+     */
+    private suspend fun sameNameDest(volumes: VolumeSet, dest: File, password: String?): File {
+        val parent = dest.parentFile ?: return dest
+        val entries = withContext(Dispatchers.IO) { runCatching { extractor.list(volumes, password) }.getOrNull() }
+            ?: return dest
+        val paths = entries.map { it.path.replace('\\', '/').removePrefix("./").trim('/') }.filter { it.isNotEmpty() }
+        val top = paths.map { it.substringBefore('/') }.distinct().singleOrNull() ?: return dest
+        if (!top.equals(dest.name, ignoreCase = true) || paths.none { it.startsWith("$top/") }) return dest
+        if (dest.isDirectory && dest.list().isNullOrEmpty()) dest.delete()
+        return parent
+    }
+
     /** Carpetas que traen muchos comprimidos: sacarlas fuera mezclaría juegos distintos. */
     private val genericFolders = setOf(
         "data", "datos", "files", "archivos", "assets", "game", "games", "juego", "juegos", "bin", "content",
         "contents", "resources", "res", "src", "output", "extracted", "new folder", "nueva carpeta",
-        "android", "obb", "install", "port", "ports", "topports",
+        "android", "obb", "install", "port", "ports", "topports", "apk",
     )
 
     /**
@@ -1010,7 +1027,7 @@ class TaskCenter(
         gameId: Long? = game?.id,
         wrapper: Boolean = false,
     ): File {
-        val dest = if (wrapper) unwrapDest(volumes, target, password) else target
+        val dest = if (wrapper) unwrapDest(volumes, target, password) else sameNameDest(volumes, target, password)
         dest.mkdirs()
         // Solo lo recién extraído: el destino puede ser la raíz de la memoria, con otras cosas.
         val result = extract(taskId, volumes, dest, password)

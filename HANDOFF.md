@@ -133,6 +133,11 @@ interna. La copia de ajustes sigue en `/TopPorts`.
    dónde (carpeta del juego, raíz de la memoria interna u "Otra carpeta…" con el explorador,
    `AppViewModel.FolderPick`); va en `PendingSave.extractTo` (null = carpeta del juego) y se ve
    en TAREAS y la ficha ("Se extraerá en"). Lo mismo al extraer a mano.
+5e. **Ruta del post.** `CatalogBuilder.installTarget` lee de las instrucciones dónde van los datos
+   (solo en frases con verbo de colocar: "Descomprime… en /TopPorts/DKC" → carpeta; "en la raíz" →
+   raíz). "TopPorts/…" se traduce a la carpeta de juegos. Sale la primera en "¿Dónde extraer?".
+   Al extraer en una carpeta elegida, si el comprimido trae una carpeta con el mismo nombre se
+   extrae al lado (`sameNameDest`), para no dejar /TopPorts/DKC/DKC.
 5d. **APK.** Los paquetes APK se descargan todos a `<carpeta de juegos>/APK` (`Storage.apkDir`),
    sin carpeta por juego. Al instalar, el APK guardado se apunta (`rememberApkCleanup`) y se borra
    cuando Android confirma la instalación (`InstallResultReceiver` → `apkInstallFinished`); si se

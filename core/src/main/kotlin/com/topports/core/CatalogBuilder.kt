@@ -171,11 +171,56 @@ object CatalogBuilder {
 
     private val rootHint = Regex("""ra[ií]z|memoria interna|almacenamiento interno|internal storage""", RegexOption.IGNORE_CASE)
 
+    /** Verbos de los pasos que dicen dónde van los datos ("Descomprime…", "Copia…", "Extrae…"). */
+    private val placeVerb = Regex(
+        """(?iu)(?<![\p{L}])(descomprim\p{L}*|extra(?:e|er|iga|igan|ed|ído|ida)\b|copi[ae]\p{L}*|mueve\p{L}*|mover|pega\p{L}*|coloca\p{L}*|unzip|extract)""",
+    )
+
+    /** Una ruta con al menos una "/": "/TopPorts/DKC", "TopPorts/MetroidDread", "/Ports". */
+    private val pathToken = Regex("""(?<![\p{L}\p{N}_.:/-])(/[\p{L}\p{N}_.-]+(?:/[\p{L}\p{N}_.-]+)*|[\p{L}\p{N}_.-]+(?:/[\p{L}\p{N}_.-]+)+)/?""")
+
+    /** Prefijos con los que algunos posts escriben la raíz de la memoria interna. */
+    private val rootPrefixes = listOf("storage/emulated/0/", "sdcard/", "internal storage/", "almacenamiento interno/")
+
+    /** Dónde piden las instrucciones poner los datos: una carpeta, la raíz o nada. */
+    sealed interface InstallTarget {
+        data object Root : InstallTarget
+        /** Ruta desde la raíz de la memoria interna, sin "/" al principio ("TopPorts/DKC"). */
+        data class Folder(val path: String) : InstallTarget
+    }
+
+    /**
+     * Lee de las instrucciones dónde van los datos: "Descomprime los datos en /TopPorts/DKC" →
+     * carpeta "TopPorts/DKC"; "descomprimir en la raíz de la memoria interna" → raíz. Solo mira
+     * las frases con un verbo de colocar (descomprimir, copiar, extraer…): "da permiso para leer la
+     * memoria interna" no cuenta. Si el paso parte la ruta en la línea siguiente, la busca ahí.
+     */
+    fun installTarget(description: String): InstallTarget? {
+        val lines = description.lines()
+        for ((i, line) in lines.withIndex()) {
+            val verb = placeVerb.find(line) ?: continue
+            var rest = line.substring(verb.range.last + 1)
+            if (folderIn(rest) == null && !rootHint.containsMatchIn(rest)) rest += " " + lines.getOrElse(i + 1) { "" }
+            folderIn(rest)?.let { return InstallTarget.Folder(it) }
+            if (rootHint.containsMatchIn(rest)) return InstallTarget.Root
+        }
+        return null
+    }
+
+    /** La primera ruta de [text] que sirve como carpeta de datos (sin enlaces ni Android/…). */
+    private fun folderIn(text: String): String? = pathToken.findAll(text).map { it.groupValues[1] }.firstNotNullOfOrNull { raw ->
+        if ("http" in raw.lowercase() || raw.substringBefore('/').contains('.')) return@firstNotNullOfOrNull null
+        var path = raw.trim('/')
+        rootPrefixes.forEach { prefix -> if (path.lowercase().startsWith(prefix)) path = path.substring(prefix.length) }
+        // Android/obb y Android/data los coloca la app sola al extraer.
+        path.takeIf { it.isNotEmpty() && !it.lowercase().startsWith("android/") && it.lowercase() != "android" }
+    }
+
     /**
      * ¿Las instrucciones piden descomprimir en la raíz de la memoria interna?
      * ("descomprimir el archivo comprimido en la raiz de la memoria interna")
      */
-    fun wantsStorageRoot(description: String): Boolean = rootHint.containsMatchIn(description)
+    fun wantsStorageRoot(description: String): Boolean = installTarget(description) == InstallTarget.Root
 
     /** Quita marcas de formato y adornos típicos del título ("**Juego**", "🎮 Juego"). */
     fun cleanTitle(line: String): String =

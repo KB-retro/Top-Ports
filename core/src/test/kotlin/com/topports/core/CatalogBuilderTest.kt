@@ -218,4 +218,32 @@ class CatalogBuilderTest {
         assertEquals(listOf(3, 2), pkgs[1].parts.map { it.id })
         assertTrue(pkgs[1].isMultiPart)
     }
+
+    /** Dónde piden las instrucciones los datos: carpeta, raíz o nada. */
+    @Test
+    fun installTargetFromInstructions() {
+        val metroid = "⚙️ Instalación:\n1. Instala el APK.\n2. Descomprime los datos en /TopPorts/MetroidDread\n" +
+            "3. Abre el juego y da permiso para leer la memoria interna."
+        assertEquals(CatalogBuilder.InstallTarget.Folder("TopPorts/MetroidDread"), CatalogBuilder.installTarget(metroid))
+        assertEquals(false, CatalogBuilder.wantsStorageRoot(metroid))
+
+        // Sin "/" delante y con la ruta en la línea siguiente.
+        val split = "2. Descomprime los datos en\nTopPorts/DKC\n3. Juega."
+        assertEquals(CatalogBuilder.InstallTarget.Folder("TopPorts/DKC"), CatalogBuilder.installTarget(split))
+
+        // /sdcard/ es la raíz de la memoria interna.
+        assertEquals(
+            CatalogBuilder.InstallTarget.Folder("Ports/Juego"),
+            CatalogBuilder.installTarget("Copia la carpeta en /sdcard/Ports/Juego"),
+        )
+
+        val root = "Instalar apk, descomprimir el archivo comprimido en la raiz de la memoria interna, y abrir la aplicación."
+        assertEquals(CatalogBuilder.InstallTarget.Root, CatalogBuilder.installTarget(root))
+
+        // "memoria interna" sin verbo de colocar no es la raíz.
+        assertEquals(null, CatalogBuilder.installTarget("1. Instala el APK.\n2. Da permiso para leer la memoria interna."))
+        // Android/obb lo hace la app sola; los enlaces no son rutas.
+        assertEquals(null, CatalogBuilder.installTarget("Copia el OBB en Android/obb/com.juego"))
+        assertEquals(null, CatalogBuilder.installTarget("Descarga y extrae desde https://t.me/canal/12"))
+    }
 }

@@ -738,7 +738,10 @@ private fun DestinationDialog(
     onPick: (dest: File, gameFolder: Boolean) -> Unit,
 ) {
     val context = LocalContext.current
-    val wantsRoot = !save && CatalogBuilder.wantsStorageRoot(game.description)
+    // Lo que dicen las instrucciones del post: una carpeta ("/TopPorts/DKC") o la raíz.
+    val target = remember(game.description) { if (save) null else CatalogBuilder.installTarget(game.description) }
+    val wantsRoot = target == CatalogBuilder.InstallTarget.Root
+    val postFolder = (target as? CatalogBuilder.InstallTarget.Folder)?.let { postFolderFile(context, it.path) }
     val hasAccess = Storage.hasAllFilesAccess(context)
     val gameDir = Storage.displayPath(context, File(Storage.topPortsDir(context), vm.graph.installs.gameFolderName(game.id, game.title)))
     val verb = if (save) "guardar" else "extraer"
@@ -746,6 +749,13 @@ private fun DestinationDialog(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (wantsRoot) {
                 Text("Las instrucciones del post piden la raíz de la memoria interna.", style = PxText.body.copy(color = Px.yellow))
+            }
+            if (postFolder != null) {
+                Text("Las instrucciones del post piden esta carpeta:", style = PxText.body.copy(color = Px.yellow))
+                PixelButton(Storage.displayPath(context, postFolder), onClick = {
+                    onDismiss()
+                    onPick(postFolder, false)
+                }, color = Px.green, enabled = hasAccess, small = true, modifier = Modifier.fillMaxWidth())
             }
             if (atDownload) {
                 Text("Se extraerá ahí al terminar la descarga. Mira antes las instrucciones del post.", style = PxText.small)
@@ -769,7 +779,7 @@ private fun DestinationDialog(
                 PixelButton(gameDir, onClick = {
                     onDismiss()
                     onPick(vm.graph.installs.gameDir(context, game.id, game.title), true)
-                }, color = if (wantsRoot) Px.blue else Px.green, small = true, modifier = Modifier.fillMaxWidth())
+                }, color = if (wantsRoot || postFolder != null) Px.blue else Px.green, small = true, modifier = Modifier.fillMaxWidth())
             }
             // La opción recomendada va primero.
             if (wantsRoot) { rootButton(); folderButton() } else { folderButton(); rootButton() }
@@ -789,6 +799,20 @@ private fun DestinationDialog(
             }, color = Px.blue, enabled = hasAccess, small = true, modifier = Modifier.fillMaxWidth())
             PixelButton("Cancelar", onClick = onDismiss, color = Px.grey, small = true, modifier = Modifier.fillMaxWidth())
         }
+    }
+}
+
+/**
+ * Carpeta que pide el post. "TopPorts/…" va a la carpeta de juegos (que puede estar en la SD);
+ * cualquier otra ruta, desde la raíz de la memoria interna.
+ */
+private fun postFolderFile(context: Context, path: String): File {
+    val first = path.substringBefore('/')
+    return if (first.equals("TopPorts", ignoreCase = true)) {
+        val rest = path.substringAfter('/', "")
+        if (rest.isEmpty()) Storage.topPortsDir(context) else File(Storage.topPortsDir(context), rest)
+    } else {
+        File(Storage.externalRoot, path)
     }
 }
 
