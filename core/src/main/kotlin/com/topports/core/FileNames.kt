@@ -94,6 +94,20 @@ object FileNames {
         else String.format(Locale.ROOT, "%.1f %s", value, units[unit])
     }
 
+    /** Tiempo restante legible: "45 s", "12 min", "1 h 5 min". */
+    fun formatEta(seconds: Long): String = when {
+        seconds < 60 -> "${seconds.coerceAtLeast(1)} s"
+        seconds < 3600 -> "${(seconds + 59) / 60} min"
+        else -> "${seconds / 3600} h ${(seconds % 3600) / 60} min"
+    }
+
+    /** "12 MB/s · quedan 6 min" (vacío si aún no hay velocidad). */
+    fun speedText(bytesPerSecond: Long, remaining: Long): String {
+        if (bytesPerSecond <= 0) return ""
+        val eta = if (remaining > 0) " · quedan ${formatEta((remaining + bytesPerSecond - 1) / bytesPerSecond)}" else ""
+        return "${formatSize(bytesPerSecond)}/s$eta"
+    }
+
     /** Nombre seguro para usar como carpeta. */
     fun safeFolderName(name: String): String =
         name.replace(Regex("""[\\/:*?"<>|\n\r\t]"""), "_").trim().trim('.').take(80).ifBlank { "juego" }

@@ -219,6 +219,17 @@ class CatalogBuilderTest {
         assertTrue(pkgs[1].isMultiPart)
     }
 
+    /** La RAM de los requisitos, con distintas formas de escribirla. */
+    @Test
+    fun requiredRamFromRequirements() {
+        assertEquals(6.0, CatalogBuilder.requiredRamGb("🎮 Juego\n📱 Requisitos: 6 GB de RAM\n⚙️ Instalación"))
+        assertEquals(8.0, CatalogBuilder.requiredRamGb("RAM: 8GB"))
+        assertEquals(4.0, CatalogBuilder.requiredRamGb("Requisitos: 12 GB libres, 4GB RAM"))
+        assertEquals(3.5, CatalogBuilder.requiredRamGb("Mínimo 3,5 gb de ram"))
+        assertEquals(null, CatalogBuilder.requiredRamGb("Ocupa 10 GB\nSin requisitos"))
+        assertEquals(null, CatalogBuilder.requiredRamGb("Usa la memoria RAMIFICADA 4 GB"))
+    }
+
     /** Dónde piden las instrucciones los datos: carpeta, raíz o nada. */
     @Test
     fun installTargetFromInstructions() {

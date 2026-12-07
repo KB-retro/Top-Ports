@@ -1,5 +1,12 @@
 package com.topports.app.ui.store
 
+import com.topports.app.ui.components.pixelFrame
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -344,6 +351,26 @@ fun CatalogScreen(vm: AppViewModel) {
                 vm.catalogGrid.animateScrollToItem(target)
             }
         }
+        // Primera lectura del canal: huecos de carátula que laten en vez de una pantalla vacía.
+        if (state.loading && games.isEmpty() && state.games.isEmpty()) {
+            val pulse by rememberInfiniteTransition(label = "esqueleto").animateFloat(
+                initialValue = 0.35f,
+                targetValue = 0.9f,
+                animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+                label = "esqueleto",
+            )
+            LazyVerticalGrid(
+                columns = CatalogColumns,
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                userScrollEnabled = false,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(12) { SkeletonCard(pulse) }
+            }
+            return@Column
+        }
         LazyVerticalGrid(
             columns = CatalogColumns,
             state = vm.catalogGrid,
@@ -405,7 +432,11 @@ private fun GameCard(
                 Text("?", style = PxText.title.copy(color = Px.darkGrey), modifier = Modifier.align(Alignment.Center))
             }
             if (installed) PixelTag("INSTALADO", Px.green, Modifier.align(Alignment.TopEnd).padding(4.dp))
-            if (recentlyUpdated(game)) PixelTag("ACTUALIZADO", Px.yellow, Modifier.align(Alignment.TopStart).padding(4.dp))
+            if (recentlyUpdated(game)) {
+                PixelTag("ACTUALIZADO", Px.yellow, Modifier.align(Alignment.TopStart).padding(4.dp))
+            } else if (recentlyPublished(game)) {
+                PixelTag("NUEVO", Px.pink, Modifier.align(Alignment.TopStart).padding(4.dp))
+            }
             if (favorite) PixelTag("★", Px.yellow, Modifier.align(Alignment.BottomEnd).padding(4.dp))
         }
         Spacer(Modifier.height(6.dp))
@@ -446,6 +477,29 @@ private object CatalogColumns : GridCells {
         val count = maxOf(2, (availableSize + spacing) / (min + spacing))
         val usable = availableSize - spacing * (count - 1)
         return List(count) { usable / count + if (it < usable % count) 1 else 0 }
+    }
+}
+
+/** Publicado en los tres últimos días. */
+fun recentlyPublished(game: Game): Boolean =
+    System.currentTimeMillis() / 1000 - game.date < 3 * 86_400
+
+/** Hueco de carátula mientras se lee el canal por primera vez (aún sin juegos). */
+@Composable
+private fun SkeletonCard(alpha: Float) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .pixelFrame(fill = Px.navy, border = Px.darkGrey, shadow = null)
+            .padding(6.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Px.navyDark.copy(alpha = alpha)))
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.fillMaxWidth(0.4f).height(14.dp).background(Px.darkGrey.copy(alpha = alpha)))
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.fillMaxWidth(0.85f).height(14.dp).background(Px.darkGrey.copy(alpha = alpha)))
+        Spacer(Modifier.height(4.dp))
+        Box(Modifier.fillMaxWidth(0.6f).height(14.dp).background(Px.darkGrey.copy(alpha = alpha)))
     }
 }
 
@@ -584,7 +638,13 @@ fun kindTag(name: String, kind: PackageKind): Pair<String, Color> = when (kind) 
 
 /** Imagen de Telegram: se descarga con TDLib y se muestra con Coil. */
 @Composable
-fun TdImage(fileId: Int, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
+fun TdImage(
+    fileId: Int,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+    // Sin fondo mientras carga (p. ej. encima de la miniatura).
+    placeholder: Boolean = true,
+) {
     val context = LocalContext.current
     val path by produceState<String?>(null, fileId) {
         val graph = (context.applicationContext as TopPortsApp).graph
@@ -593,7 +653,7 @@ fun TdImage(fileId: Int, modifier: Modifier = Modifier, contentScale: ContentSca
     val current = path
     if (current != null) {
         AsyncImage(model = File(current), contentDescription = null, contentScale = contentScale, modifier = modifier)
-    } else {
+    } else if (placeholder) {
         Box(modifier.background(Px.navyDark))
     }
 }

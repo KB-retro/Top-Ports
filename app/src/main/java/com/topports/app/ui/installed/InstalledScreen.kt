@@ -37,7 +37,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.topports.app.storage.Storage
 import com.topports.app.updates.GameData
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.topports.app.ui.AppViewModel
 import com.topports.app.ui.Tab
 import com.topports.app.ui.components.DialogButtons
@@ -87,6 +90,11 @@ fun InstalledScreen(vm: AppViewModel) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.graph.updates.refresh() }
 
     var cleaning by remember { mutableStateOf<Pair<InstalledGame, List<GameData.Entry>>?>(null) }
+    // Juego con archivos fuera de la carpeta de juegos de ahora, para moverlos (con su lista).
+    var moving by remember { mutableStateOf<Pair<InstalledGame, List<java.io.File>>?>(null) }
+    // Al terminar una tarea (p. ej. una de mover) se vuelve a mirar qué queda fuera.
+    val taskList by vm.graph.tasks.tasks.collectAsStateWithLifecycle()
+    val runningTasks = taskList.count { it.running }
     var busy by remember { mutableStateOf(false) }
     // Sube al borrar datos: se vuelve a medir lo que ocupa cada juego.
     var measured by remember { mutableIntStateOf(0) }
@@ -194,6 +202,13 @@ fun InstalledScreen(vm: AppViewModel) {
                             )
                         }
                     }, color = Px.orange, small = true)
+                    // Cambiada la carpeta de juegos: lo de este juego que quedó en la de antes.
+                    val movable by produceState(emptyList<java.io.File>(), item.game.id, measured, runningTasks) {
+                        value = withContext(Dispatchers.IO) { runCatching { vm.graph.tasks.movableFiles(item.game) }.getOrDefault(emptyList()) }
+                    }
+                    if (movable.isNotEmpty()) {
+                        PixelButton("Mover", onClick = { moving = item to movable }, color = Px.purple, textColor = Px.white, small = true)
+                    }
                     PixelButton("Borrar datos", enabled = !busy, onClick = {
                         busy = true
                         scope.launch {
@@ -208,6 +223,8 @@ fun InstalledScreen(vm: AppViewModel) {
             } }
         }
     }
+
+    moving?.let { (item, files) -> MoveDialog(vm, item, files) { moving = null } }
 
     cleaning?.let { (item, entries) ->
         val downloaded = item.game.packages.sumOf { it.size }
@@ -248,6 +265,33 @@ fun InstalledScreen(vm: AppViewModel) {
                     }
                 }, color = Px.red, textColor = Px.white, small = true)
             }
+        }
+    }
+}
+
+/** Confirmación para pasar a la carpeta de juegos de ahora lo que un juego tiene en la de antes. */
+@Composable
+private fun MoveDialog(vm: AppViewModel, item: InstalledGame, files: List<java.io.File>, onDone: () -> Unit) {
+    val context = LocalContext.current
+    PixelDialog("Mover a la carpeta de juegos", onDismiss = onDone, wide = true, widthFraction = 0.7f) {
+        Text(item.game.title.pxCaps(), style = PxText.label.copy(color = Px.yellow))
+        Spacer(Modifier.size(8.dp))
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            files.forEach { f -> Text("• ${Storage.displayPath(context, f)}", style = PxText.body, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Spacer(Modifier.size(6.dp))
+            Text("Se mueven a ${Storage.displayPath(context, Storage.topPortsDir(context))}.", style = PxText.small.copy(color = Px.green))
+            Text(
+                "Si el juego busca los datos en una ruta fija, después tendrás que ponérselos donde diga la ficha.",
+                style = PxText.small.copy(color = Px.yellow),
+            )
+        }
+        DialogButtons {
+            PixelButton("Cancelar", onClick = onDone, color = Px.grey, small = true)
+            PixelButton("Mover", onClick = {
+                val error = vm.graph.tasks.moveToGamesDir(item.game)
+                Toast.makeText(context, error ?: "Moviendo… míralo en TAREAS", Toast.LENGTH_SHORT).show()
+                onDone()
+            }, color = Px.purple, textColor = Px.white, small = true)
         }
     }
 }

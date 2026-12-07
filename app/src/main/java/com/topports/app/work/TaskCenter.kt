@@ -90,6 +90,10 @@ class TaskCenter(
 
     val hasRunningTasks: Boolean get() = _tasks.value.any { it.running }
 
+    /** Velocidad de cada descarga de la tienda en bytes/s (clave [GamePackage.key]), media de unos segundos. */
+    private val _speeds = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val speeds: StateFlow<Map<String, Long>> = _speeds.asStateFlow()
+
     /** Paquetes que se están moviendo a su carpeta tras descargarse (clave [GamePackage.key]). */
     private val _saving = MutableStateFlow<Set<String>>(emptySet())
     val saving: StateFlow<Set<String>> = _saving.asStateFlow()
@@ -362,7 +366,7 @@ class TaskCenter(
 
     /** Descargas de la tienda aún sin terminar (y sin mover ni extraer), para TAREAS. */
     fun pendingDownloads(): List<InstallRegistry.PendingSave> =
-        installs.pendingSaves().filter { it.pkgKey !in _saving.value }
+        installs.pendingSaves().filter { it.pkgKey !in _saving.value }.sortedBy { it.addedAt }
 
     /**
      * Descargas que Telegram no deja hacer (p. ej. el post se borró), con el motivo. Se quedan en
@@ -397,6 +401,29 @@ class TaskCenter(
         _downloadErrors.update { it - p.pkgKey }
         installs.setPendingPaused(p.pkgKey, false)
         requestSchedule()
+        WorkService.start(context)
+    }
+
+    /**
+     * La pone la primera de la cola. Si ya se bajan las que caben a la vez, la última pedida de
+     * las que están descargando vuelve a esperar (sin pausarla a mano) para dejarle sitio.
+     */
+    fun moveToFront(p: InstallRegistry.PendingSave) {
+        _downloadErrors.update { it - p.pkgKey }
+        installs.movePendingToFront(p.pkgKey)
+        scope.launch {
+            val files = tg.files.value
+            fun active(x: InstallRegistry.PendingSave) = x.parts.any { (id, _) -> files[id]?.local?.isDownloadingActive == true }
+            val limit = if (maxParallel <= 0) Int.MAX_VALUE else maxParallel
+            val running = installs.pendingSaves().filter { it.pkgKey != p.pkgKey && !it.paused && active(it) }
+            if (!active(p) && running.size >= limit) {
+                running.maxByOrNull { it.addedAt }?.let { last ->
+                    startedAt.remove(last.pkgKey)
+                    last.parts.forEach { (id, _) -> runCatching { tg.pauseDownload(id) } }
+                }
+            }
+            requestSchedule()
+        }
         WorkService.start(context)
     }
 
@@ -487,6 +514,30 @@ class TaskCenter(
         }
         // La cola: se revisa al cambiar las descargas, la red o los ajustes (como mucho 2 veces por segundo).
         watchNetwork()
+        // Velocidad de las descargas: se mide lo bajado cada segundo y se suaviza un poco.
+        scope.launch {
+            val last = HashMap<String, Long>()
+            while (true) {
+                kotlinx.coroutines.delay(1_000)
+                val files = tg.files.value
+                val next = HashMap<String, Long>()
+                val activeKeys = HashSet<String>()
+                for (p in installs.pendingSaves()) {
+                    val parts = p.parts.mapNotNull { (id, _) -> files[id] }
+                    if (parts.none { it.local.isDownloadingActive }) continue
+                    activeKeys += p.pkgKey
+                    val done = parts.sumOf { it.local.downloadedSize }
+                    val before = last[p.pkgKey]
+                    last[p.pkgKey] = done
+                    if (before == null || done < before) continue
+                    val now = done - before
+                    val old = _speeds.value[p.pkgKey]
+                    next[p.pkgKey] = if (old == null) now else (old * 2 + now) / 3
+                }
+                last.keys.retainAll(activeKeys)
+                if (next != _speeds.value) _speeds.value = next
+            }
+        }
         // Esperando a la tarjeta SD (p. ej. al encender, que se monta tarde): nadie avisa de que
         // ha vuelto, así que se mira cada pocos segundos.
         scope.launch {
@@ -835,37 +886,121 @@ class TaskCenter(
                 // Mover a la misma carpeta donde ya está: no hay nada que hacer (si no, saldría
                 // una copia "(2)" y se borraría el original).
                 if (move && samePath(src.parentFile ?: src, destDir)) continue
-                val target = uniqueTarget(File(destDir, src.name))
-                if (move && src.renameTo(target)) {
-                    done += sizeOf(target)
-                    continue
+                transferTree(src, uniqueTarget(File(destDir, src.name)), move) { name, n ->
+                    done += n
+                    update(taskId, name, done.toFloat() / total)
                 }
-                src.walkTopDown().forEach { file ->
-                    val rel = file.relativeTo(src).path
-                    val out = if (rel.isEmpty()) target else File(target, rel)
-                    if (file.isDirectory) {
-                        out.mkdirs()
-                    } else {
-                        out.parentFile?.mkdirs()
-                        file.inputStream().use { input ->
-                            out.outputStream().use { output ->
-                                val buffer = ByteArray(1 shl 20)
-                                while (true) {
-                                    checkActive()
-                                    val n = input.read(buffer)
-                                    if (n < 0) break
-                                    output.write(buffer, 0, n)
-                                    done += n
-                                    update(taskId, "${file.name}", done.toFloat() / total)
-                                }
-                            }
-                        }
-                    }
-                }
-                if (move) src.deleteRecursively()
             }
             finish(taskId, if (move) "Movido" else "Copiado", destDir.path)
         }
+    }
+
+    /**
+     * Copia o mueve [src] (archivo o carpeta) a [target]. Mover dentro del mismo volumen es un
+     * cambio de nombre; entre memoria y SD se copia y luego se borra el original.
+     */
+    private suspend fun transferTree(src: File, target: File, move: Boolean, onBytes: (String, Long) -> Unit) {
+        if (move && src.renameTo(target)) {
+            onBytes(target.name, sizeOf(target))
+            return
+        }
+        src.walkTopDown().forEach { file ->
+            val rel = file.relativeTo(src).path
+            val out = if (rel.isEmpty()) target else File(target, rel)
+            if (file.isDirectory) {
+                out.mkdirs()
+            } else {
+                out.parentFile?.mkdirs()
+                file.inputStream().use { input ->
+                    out.outputStream().use { output ->
+                        val buffer = ByteArray(1 shl 20)
+                        while (true) {
+                            checkActive()
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            output.write(buffer, 0, n)
+                            onBytes(file.name, n.toLong())
+                        }
+                    }
+                }
+            }
+        }
+        if (move) src.deleteRecursively()
+    }
+
+    /**
+     * Lo de un juego que está fuera de la carpeta de juegos de ahora (p. ej. en la memoria interna
+     * tras cambiar a la SD): sus carpetas viejas y lo extraído junto a ellas. Nunca OBB, datos de
+     * la app ni lo extraído en la raíz de la memoria.
+     */
+    fun movableFiles(game: Game): List<File> {
+        if (Storage.gamesDirProblem(context) != null) return emptyList()
+        val root = Storage.topPortsDir(context)
+        val current = File(root, installs.gameFolderName(game.id, game.title))
+        val oldDirs = installs.gameDirs(context, game.id, game.title)
+            .filter { it.isDirectory && !samePath(it, current) && !samePath(it.parentFile ?: it, root) }
+        val oldRoots = (oldDirs.mapNotNull { it.parentFile } + Storage.defaultTopPortsDir(context))
+            .filter { !samePath(it, root) }
+        val extracted = installs.extracted(game.id).map(::File).filter { f ->
+            f.exists() && oldRoots.any { r -> samePath(f.parentFile ?: f, r) } &&
+                oldDirs.none { d -> f.path.startsWith(d.path + File.separator) || samePath(f, d) }
+        }
+        return (oldDirs.filter { (it.list()?.isNotEmpty() == true) } + extracted)
+            .filter { Storage.isSafeToDelete(it) }
+            .distinctBy { it.path }
+    }
+
+    /**
+     * Mueve a la carpeta de juegos de ahora lo que [movableFiles] encuentra del juego: el contenido
+     * de sus carpetas viejas va a su carpeta de ahora y lo extraído junto a ellas, a la carpeta de
+     * juegos. Devuelve el motivo si no se puede.
+     */
+    fun moveToGamesDir(game: Game): String? {
+        if (_tasks.value.any { it.running }) return "Espera a que terminen las tareas en marcha"
+        if (installs.pendingSaves().any { it.gameId == game.id }) return "Este juego tiene descargas sin terminar"
+        Storage.gamesDirProblem(context)?.let { return it }
+        val sources = movableFiles(game)
+        if (sources.isEmpty()) return "No hay nada fuera de la carpeta de juegos"
+        val root = Storage.topPortsDir(context)
+        val needed = sources.filter { !Storage.sameVolume(context, it, root) }.sumOf { sizeOf(it) }
+        val free = Storage.freeBytes(root)
+        if (needed > free) return "No cabe: hace falta ${FileNames.formatSize(needed)} y quedan ${FileNames.formatSize(free)}"
+        launchTask("Moviendo ${game.title}") { taskId, _ ->
+            val current = installs.gameDir(context, game.id, game.title)
+            val total = sources.sumOf { sizeOf(it) }.coerceAtLeast(1)
+            var done = 0L
+            val moved = LinkedHashMap<String, String>()
+            val progress: (String, Long) -> Unit = { name, n ->
+                done += n
+                update(taskId, "Moviendo $name", done.toFloat() / total)
+            }
+            try {
+                for (src in sources) {
+                    val isGameDir = installs.gameDirs(context, game.id, game.title).any { samePath(it, src) }
+                    if (isGameDir) {
+                        // El contenido va a la carpeta de ahora; la vieja se borra si queda vacía.
+                        src.listFiles().orEmpty().forEach { child ->
+                            val target = uniqueTarget(File(current, child.name))
+                            transferTree(child, target, move = true, onBytes = progress)
+                            moved[child.path] = target.path
+                        }
+                        if (src.list()?.isEmpty() == true) src.delete()
+                        moved[src.path] = current.path
+                    } else {
+                        val target = uniqueTarget(File(root, src.name))
+                        transferTree(src, target, move = true, onBytes = progress)
+                        moved[src.path] = target.path
+                    }
+                }
+            } finally {
+                // También si se cancela a medias: lo ya movido queda apuntado en su sitio nuevo.
+                installs.relocate(game.id, game.packages.map { it.key }, moved)
+                savedCache.clear()
+                _savedVersion.update { it + 1 }
+            }
+            finish(taskId, "Movido a ${Storage.displayPath(context, root)}", current.path)
+        }
+        return null
     }
 
     fun deleteFiles(files: List<File>) {
@@ -936,6 +1071,7 @@ class TaskCenter(
     private suspend fun extract(taskId: Int, volumes: VolumeSet, dest: File, password: String?): ExtractResult {
         val coroutineContext = kotlin.coroutines.coroutineContext
         update(taskId, "Extrayendo en ${dest.path}", 0f)
+        val startedExtract = android.os.SystemClock.uptimeMillis()
         val result = extractor.extract(
             volumes = volumes,
             dest = dest,
@@ -947,7 +1083,14 @@ class TaskCenter(
                 if (bytes > free) throw NotEnoughSpaceException(bytes, free)
             },
             onProgress = { done, total ->
-                if (total > 0) update(taskId, "Extrayendo… ${FileNames.formatSize(done)} / ${FileNames.formatSize(total)}", done.toFloat() / total)
+                if (total > 0) {
+                    // Velocidad media desde el principio (más estable que la instantánea); a
+                    // partir de unos segundos, para no dar un tiempo disparatado al arrancar.
+                    val elapsed = android.os.SystemClock.uptimeMillis() - startedExtract
+                    val speed = if (elapsed >= 3_000) done * 1000 / elapsed else 0L
+                    val extra = FileNames.speedText(speed, total - done).let { if (it.isEmpty()) "" else " · $it" }
+                    update(taskId, "Extrayendo… ${FileNames.formatSize(done)} / ${FileNames.formatSize(total)}$extra", done.toFloat() / total)
+                }
             },
             isCancelled = { !coroutineContext.isActive },
         )

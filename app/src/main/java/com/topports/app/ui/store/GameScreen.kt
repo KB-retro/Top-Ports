@@ -23,6 +23,7 @@ import com.topports.app.ui.components.pixelFrame
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -143,6 +144,7 @@ fun GameScreen(vm: AppViewModel, gameId: Long) {
         return
     }
     val context = LocalContext.current
+    // Captura abierta a pantalla completa (su posición en la galería).
     var zoomed by remember { mutableStateOf<Int?>(null) }
     // Con mando, al abrir la ficha queda seleccionado "< Volver" (arriba a la izquierda): la ficha
     // no se desplaza y se ven carátula y título; los archivos están bajando con la cruceta.
@@ -185,7 +187,7 @@ fun GameScreen(vm: AppViewModel, gameId: Long) {
                             .fillMaxWidth()
                             // Una foto vertical no ocupa media pantalla: se encaja con bandas.
                             .aspectRatio(aspects.first().coerceAtLeast(1.2f))
-                            .pixelCard(onClick = { zoomed = image.fullFileId }, fill = Px.black),
+                            .pixelCard(onClick = { zoomed = 0 }, fill = Px.black),
                     ) {
                         TdImage(image.thumbFileId, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                     }
@@ -202,7 +204,7 @@ fun GameScreen(vm: AppViewModel, gameId: Long) {
                             Box(
                                 Modifier
                                     .size(width = height * aspects[i], height = height)
-                                    .pixelCard(onClick = { zoomed = image.fullFileId }, fill = Px.black),
+                                    .pixelCard(onClick = { zoomed = i }, fill = Px.black),
                             ) {
                                 TdImage(image.thumbFileId, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                             }
@@ -272,6 +274,16 @@ fun GameScreen(vm: AppViewModel, gameId: Long) {
                     }
                 }
             })
+        }
+        // Requisitos: si pide más RAM de la que tiene la consola, se avisa.
+        val needRam = remember(game.description) { CatalogBuilder.requiredRamGb(game.description) }
+        val haveRam = remember { deviceRamGb(context) }
+        if (needRam != null && haveRam > 0 && needRam > haveRam) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Pide ${ramText(needRam)} GB de RAM y esta consola tiene $haveRam GB: puede ir mal o cerrarse.",
+                style = PxText.small.copy(color = Px.orange),
+            )
         }
         Spacer(Modifier.height(10.dp))
     }
@@ -387,12 +399,66 @@ fun GameScreen(vm: AppViewModel, gameId: Long) {
         }
     }
 
-    zoomed?.let { fileId ->
-        PixelDialog("Captura", onDismiss = { zoomed = null }) {
-            TdImage(fileId, Modifier.fillMaxWidth().height(260.dp), contentScale = ContentScale.Fit)
-            DialogButtons { PixelButton("Cerrar", onClick = { zoomed = null }, small = true) }
+    zoomed?.let { index ->
+        ScreenshotViewer(game, index, onIndex = { zoomed = it }, onDismiss = { zoomed = null })
+    }
+}
+
+/**
+ * Capturas a pantalla completa. Izquierda/derecha o L1/R1 (o tocar a los lados) pasan de una a
+ * otra; B, A o tocar en el centro cierran.
+ */
+@Composable
+private fun ScreenshotViewer(game: Game, index: Int, onIndex: (Int) -> Unit, onDismiss: () -> Unit) {
+    val count = game.images.size
+    val current = index.coerceIn(0, (count - 1).coerceAtLeast(0))
+    val image = game.images.getOrNull(current) ?: return
+    fun go(step: Int) { if (count > 1) onIndex((current + step + count) % count) }
+    val focus = remember { FocusRequester() }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Px.black)
+                .focusRequester(focus)
+                .focusable()
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (event.nativeKeyEvent.keyCode) {
+                        android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_BUTTON_L1 -> { go(-1); true }
+                        android.view.KeyEvent.KEYCODE_DPAD_RIGHT, android.view.KeyEvent.KEYCODE_BUTTON_R1 -> { go(1); true }
+                        android.view.KeyEvent.KEYCODE_BUTTON_A, android.view.KeyEvent.KEYCODE_DPAD_CENTER,
+                        android.view.KeyEvent.KEYCODE_ENTER -> { onDismiss(); true }
+                        else -> false
+                    }
+                },
+        ) {
+            // La miniatura mientras llega la grande, para no ver la pantalla en negro.
+            TdImage(image.thumbFileId, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            TdImage(image.fullFileId, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, placeholder = false)
+            // Tocar: a los lados cambia de captura, en el centro cierra.
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxHeight().clickable(enabled = count > 1) { go(-1) })
+                Box(Modifier.weight(2f).fillMaxHeight().clickable { onDismiss() })
+                Box(Modifier.weight(1f).fillMaxHeight().clickable(enabled = count > 1) { go(1) })
+            }
+            if (count > 1) {
+                Text(
+                    "◀ L1   ${current + 1} / $count   R1 ▶",
+                    style = PxText.small.copy(color = Px.white),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 10.dp)
+                        .background(Px.black.copy(alpha = 0.7f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
         }
     }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
 
 /**
@@ -495,6 +561,7 @@ private fun PackageRow(
     val queuedKeys by vm.graph.tasks.queued.collectAsStateWithLifecycle()
     val waitingWifi by vm.graph.tasks.waitingWifi.collectAsStateWithLifecycle()
     val storageProblem by vm.graph.tasks.storageProblem.collectAsStateWithLifecycle()
+    val speeds by vm.graph.tasks.speeds.collectAsStateWithLifecycle()
     val queued = pkg.key in queuedKeys && !info.active && !info.complete
     val queueLabel = when {
         storageProblem != null -> "Esperando carpeta"
@@ -540,7 +607,8 @@ private fun PackageRow(
                 Text(
                     "${FileNames.formatSize(info.downloaded)} / ${FileNames.formatSize(info.total)} " +
                         when {
-                            info.active -> "· descargando"
+                            info.active -> FileNames.speedText(speeds[pkg.key] ?: 0L, info.total - info.downloaded)
+                                .let { if (it.isEmpty()) "· descargando" else "· $it" }
                             queued -> "· ${queueLabel.lowercase()}"
                             else -> "· en pausa"
                         },
@@ -823,3 +891,16 @@ private fun download(vm: AppViewModel, context: Context, game: Game, pkg: GamePa
         }
     }
 }
+
+/**
+ * RAM de la consola en GB redondeados hacia arriba: Android cuenta menos de la nominal (una de
+ * 8 GB dice unos 7,4), así que se sube al entero. 0 si no se sabe.
+ */
+private fun deviceRamGb(context: android.content.Context): Int {
+    val am = context.getSystemService(android.app.ActivityManager::class.java) ?: return 0
+    val info = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+    if (info.totalMem <= 0) return 0
+    return kotlin.math.ceil(info.totalMem / (1024.0 * 1024 * 1024)).toInt()
+}
+
+private fun ramText(gb: Double): String = if (gb % 1.0 == 0.0) gb.toInt().toString() else gb.toString().replace('.', ',')

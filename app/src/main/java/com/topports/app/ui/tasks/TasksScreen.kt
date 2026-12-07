@@ -56,6 +56,7 @@ fun TasksScreen(vm: AppViewModel) {
     val waitingWifi by vm.graph.tasks.waitingWifi.collectAsStateWithLifecycle()
     val storageProblem by vm.graph.tasks.storageProblem.collectAsStateWithLifecycle()
     val downloadErrors by vm.graph.tasks.downloadErrors.collectAsStateWithLifecycle()
+    val speeds by vm.graph.tasks.speeds.collectAsStateWithLifecycle()
 
     // Descargas de la tienda, una por paquete (todas sus partes juntas) con sus botones.
     val pending = vm.graph.tasks.pendingDownloads()
@@ -97,7 +98,7 @@ fun TasksScreen(vm: AppViewModel) {
                     PixelProgress(if (total > 0) done.toFloat() / total else null, Modifier.fillMaxWidth(), color = Px.blue)
                     Text(
                         "${FileNames.formatSize(done)} / ${FileNames.formatSize(total)}" + when {
-                            active -> ""
+                            active -> FileNames.speedText(speeds[p.pkgKey] ?: 0L, total - done).let { if (it.isEmpty()) "" else " · $it" }
                             error != null -> " · error"
                             queued && storageProblem != null -> " · esperando la carpeta de juegos"
                             queued && waitingWifi -> " · esperando WiFi"
@@ -115,6 +116,10 @@ fun TasksScreen(vm: AppViewModel) {
                             PixelButton("Pausar", onClick = { vm.graph.tasks.pauseDownload(p) }, color = Px.yellow, small = true)
                         } else {
                             PixelButton("Continuar", onClick = { vm.graph.tasks.resumeDownload(p) }, color = Px.orange, small = true)
+                        }
+                        // Adelantar en la cola (también la quita de pausa).
+                        if (!active && pending.size > 1) {
+                            PixelButton("Primero", onClick = { vm.graph.tasks.moveToFront(p) }, color = Px.green, small = true)
                         }
                         PixelButton("Cancelar", onClick = { confirmCancel = p }, color = Px.red, textColor = Px.white, small = true)
                         if (game != null) {

@@ -222,6 +222,26 @@ object CatalogBuilder {
      */
     fun wantsStorageRoot(description: String): Boolean = installTarget(description) == InstallTarget.Root
 
+    private val ramWord = Regex("""(?iu)\bRAM\b""")
+    private val gbAmount = Regex("""(?iu)(\d{1,2}(?:[.,]\d)?)\s*GB\b""")
+
+    /**
+     * RAM que piden los requisitos, en GB ("📱 Requisitos: 6 GB de RAM", "RAM: 8GB"). Solo mira las
+     * líneas que dicen RAM y, si hay varias cantidades ("10 GB libres, 6 GB de RAM"), la más
+     * cercana a la palabra. Null si no lo dice.
+     */
+    fun requiredRamGb(description: String): Double? {
+        for (line in description.lines()) {
+            val ram = ramWord.find(line) ?: continue
+            val best = gbAmount.findAll(line).minByOrNull { m ->
+                if (m.range.first > ram.range.last) m.range.first - ram.range.last else ram.range.first - m.range.last
+            } ?: continue
+            val gb = best.groupValues[1].replace(',', '.').toDoubleOrNull() ?: continue
+            if (gb in 1.0..32.0) return gb
+        }
+        return null
+    }
+
     /** Quita marcas de formato y adornos típicos del título ("**Juego**", "🎮 Juego"). */
     fun cleanTitle(line: String): String =
         line.replace(Regex("""[*_`~#>|]"""), "")

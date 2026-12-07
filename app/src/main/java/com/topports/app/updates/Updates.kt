@@ -165,6 +165,19 @@ class InstallRegistry(context: Context) {
         }
     }
 
+    /** Pasa una descarga pendiente la primera de la cola (y la quita de pausa). */
+    @Synchronized
+    fun movePendingToFront(pkgKey: String) {
+        val current = allPending.firstOrNull { it.pkgKey == pkgKey } ?: return
+        val first = allPending.minOf { it.addedAt }
+        val waiting = pkgKey in unresolved
+        addPendingSave(current.copy(addedAt = minOf(current.addedAt, first - 1), paused = false))
+        if (waiting) {
+            unresolved = unresolved + pkgKey
+            publishPending()
+        }
+    }
+
     @Synchronized
     fun removePendingSave(pkgKey: String) {
         prefs.edit().remove("pending_$pkgKey").apply()
@@ -288,6 +301,38 @@ class InstallRegistry(context: Context) {
                 // Lo bajado antes de que se apuntaran las rutas estaba en /TopPorts.
                 File(Storage.defaultTopPortsDir(context), name)
             ).distinctBy { it.path }
+    }
+
+    /**
+     * Tras mover los archivos de un juego a otra carpeta: cambia las rutas apuntadas (lo extraído,
+     * dónde se guardó o extrajo cada paquete y las carpetas del juego). [moved]: ruta vieja → nueva.
+     */
+    @Synchronized
+    fun relocate(gameId: Long, pkgKeys: Collection<String>, moved: Map<String, String>) {
+        fun map(path: String): String {
+            for ((old, new) in moved) {
+                if (path == old) return new
+                if (path.startsWith(old + File.separator)) return new + path.substring(old.length)
+            }
+            return path
+        }
+        val edit = prefs.edit()
+        val extracted = extracted(gameId)
+        if (extracted.isNotEmpty()) edit.putString("extracted_$gameId", org.json.JSONArray(extracted.map(::map).distinct()).toString())
+        pkgKeys.forEach { key ->
+            savedDir(key)?.let { edit.putString("saved_$key", map(it)) }
+            prefs.getString("unpacked_$key", null)?.let { raw ->
+                runCatching { JSONObject(raw) }.getOrNull()?.let { json ->
+                    json.optString("dir").takeIf { it.isNotEmpty() }?.let { json.put("dir", map(it)) }
+                    edit.putString("unpacked_$key", json.toString())
+                }
+            }
+        }
+        // Las carpetas viejas que ya no existen se olvidan.
+        val paths = prefs.getStringSet("gamepaths_$gameId", emptySet()).orEmpty()
+            .map(::map).filter { File(it).exists() }.toSet()
+        edit.putStringSet("gamepaths_$gameId", paths)
+        edit.apply()
     }
 
     /** Nombre de la carpeta de [gameDir] sin crearla (para enseñarla en la interfaz). */

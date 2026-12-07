@@ -193,10 +193,20 @@ Probado solo en CI y en el emulador. Falta que el usuario confirme:
 9. Carpeta de juegos en la SD (Ajustes → Almacenamiento → Cambiar carpeta): que se pueda escribir
    en la SD con el permiso de todos los archivos, descargar y extraer allí, y que al sacar la
    tarjeta las descargas esperen y sigan al volver a meterla.
-11. APK descargados en /TopPorts/APK y borrados al instalarse; pantalla encendida al extraer;
-    "Por defecto" con memoria interna o SD:/TopPorts.
 10. Diálogo "¿Dónde extraer?" al descargar un comprimido en partes (también "Otra carpeta…"), y que
     un comprimido con su propia carpeta dentro quede sin carpetas repetidas.
+11. APK descargados en /TopPorts/APK y borrados al instalarse; pantalla encendida al extraer;
+    "Por defecto" con memoria interna o SD:/TopPorts.
+12. Velocidad y tiempo restante (descargas: `TaskCenter.speeds`, muestreo cada segundo; extracción:
+    media desde el inicio, a partir de 3 s). Botón "Primero" en TAREAS (`moveToFront`: la pone
+    delante y, si ya se bajan las que caben, la última pedida vuelve a esperar).
+13. Aviso de RAM en la ficha (`CatalogBuilder.requiredRamGb` contra la RAM de la consola,
+    redondeada hacia arriba). "Mover" en Instalados (`TaskCenter.movableFiles` /
+    `moveToGamesDir`): pasa a la carpeta de juegos de ahora las carpetas viejas del juego y lo
+    extraído junto a ellas, y `InstallRegistry.relocate` cambia las rutas apuntadas.
+14. Capturas a pantalla completa (izquierda/derecha o L1/R1), etiqueta NUEVO (3 días) y huecos
+    de carátula mientras se lee el canal por primera vez. Falta revisarlo en 8:7 y 4:3 con una
+    compilación con capturas.
 
 ## Ideas descartadas por ahora (el usuario dijo que no, de momento)
 
