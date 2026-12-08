@@ -1,5 +1,7 @@
 package com.topports.app.ui.store
 
+import androidx.compose.ui.graphics.Brush
+
 import com.topports.app.ui.components.pixelFrame
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.animation.core.tween
@@ -421,16 +423,13 @@ private fun GameCard(
     Column(
         modifier
             .fillMaxWidth()
-            .pixelCard(onClick, onLongClick = onLongClick)
+            .pixelCard(onClick, onLongClick = onLongClick, lift = true)
             .padding(6.dp),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Px.black)) {
-            val image = game.images.firstOrNull()
-            if (image != null) {
-                TdImage(image.thumbFileId, Modifier.fillMaxSize())
-            } else {
-                Text("?", style = PxText.title.copy(color = Px.darkGrey), modifier = Modifier.align(Alignment.Center))
-            }
+            // Debajo, una carátula de su sistema: se ve si el juego no tiene imagen o mientras carga.
+            CoverFallback(game.tags.firstOrNull(), Modifier.fillMaxSize())
+            game.images.firstOrNull()?.let { image -> TdImage(image.thumbFileId, Modifier.fillMaxSize(), placeholder = false) }
             if (installed) PixelTag("INSTALADO", Px.green, Modifier.align(Alignment.TopEnd).padding(4.dp))
             if (recentlyUpdated(game)) {
                 PixelTag("ACTUALIZADO", Px.yellow, Modifier.align(Alignment.TopStart).padding(4.dp))
@@ -477,6 +476,22 @@ private object CatalogColumns : GridCells {
         val count = maxOf(2, (availableSize + spacing) / (min + spacing))
         val usable = availableSize - spacing * (count - 1)
         return List(count) { usable / count + if (it < usable % count) 1 else 0 }
+    }
+}
+
+/** Carátula de repuesto: degradado del color de su sistema y la etiqueta en grande (#GB, #N64…). */
+@Composable
+private fun CoverFallback(tag: String?, modifier: Modifier) {
+    val color = tag?.let { systemColor(it) } ?: Px.darkGrey
+    Box(
+        modifier.background(Brush.verticalGradient(listOf(color.copy(alpha = 0.35f), Px.navyDark))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            tag?.let { "#${shortTag(it)}" } ?: "?",
+            style = PxText.title.copy(color = color.copy(alpha = 0.85f)),
+            maxLines = 1,
+        )
     }
 }
 
@@ -652,7 +667,13 @@ fun TdImage(
     }
     val current = path
     if (current != null) {
-        AsyncImage(model = File(current), contentDescription = null, contentScale = contentScale, modifier = modifier)
+        // Aparece con un fundido corto en vez de saltar de golpe.
+        AsyncImage(
+            model = coil.request.ImageRequest.Builder(context).data(File(current)).crossfade(180).build(),
+            contentDescription = null,
+            contentScale = contentScale,
+            modifier = modifier,
+        )
     } else if (placeholder) {
         Box(modifier.background(Px.navyDark))
     }

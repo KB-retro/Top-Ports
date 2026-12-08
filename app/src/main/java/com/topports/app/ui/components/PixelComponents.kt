@@ -83,6 +83,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
 import com.topports.app.R
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.unit.IntSize
@@ -534,12 +536,16 @@ fun Modifier.pxBackdrop(): Modifier = composed {
             val city = ImageBitmap.imageResource(R.drawable.fondo_hof)
             background(Color.Black)
                 .drawBehind {
-                    val scale = maxOf(size.width / city.width, size.height / city.height)
+                    // En vertical (móvil), recortada como en la web solo se vería el negro del
+                    // centro: ahí va a lo ancho y abajo, con los edificios en las esquinas.
+                    val portrait = size.height > size.width
+                    val scale = if (portrait) size.width / city.width else maxOf(size.width / city.width, size.height / city.height)
                     val w = city.width * scale
                     val h = city.height * scale
+                    val y = if (portrait) size.height - h else (size.height - h) / 2
                     drawImage(
                         city,
-                        dstOffset = IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt()),
+                        dstOffset = IntOffset(((size.width - w) / 2).toInt(), y.toInt()),
                         dstSize = IntSize(w.toInt(), h.toInt()),
                         filterQuality = FilterQuality.None,
                     )
@@ -661,11 +667,13 @@ fun PixelButton(
     val focused by interaction.collectIsFocusedAsState()
     val px = 3.dp
     val sinks = Px.style.spec.shadow
+    // Patrulla: el botón se hunde un poco al pulsarlo, como los pulsadores de la web.
+    val presses = Px.style.spec.frame == FrameKind.ARCADE
     Box(
         modifier
             .alpha(if (enabled) 1f else 0.4f)
             // Al pulsar, el botón "baja" y tapa su sombra (en los estilos con sombra).
-            .offset(x = if (pressed && sinks) px else 0.dp, y = if (pressed && sinks) px else 0.dp)
+            .offset(x = if (pressed && sinks) px else 0.dp, y = if (pressed && sinks) px else if (pressed && presses) 2.dp else 0.dp)
             .alpha(if (pressed && !sinks) 0.75f else 1f)
             .pixelFrame(
                 fill = color,
@@ -975,10 +983,17 @@ fun Modifier.pixelCard(
     fill: Color = Px.navy,
     border: Color = Px.white,
     shadow: Color? = Px.black,
+    // Se agranda un poco al seleccionarla con el mando (carátulas de la tienda).
+    lift: Boolean = false,
 ): Modifier = composed {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    val scale by animateFloatAsState(if (lift && focused) 1.025f else 1f, tween(120), label = "lift")
     this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
         .pixelFrame(
             fill = fill,
             border = if (focused) Px.focus else border,

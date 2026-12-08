@@ -136,6 +136,27 @@ for theme in GAMEBOY GB_DMG VIRTUAL_BOY NES SYNTHWAVE; do
   done
 done
 
+# Tema y paleta Patrulla en formatos difíciles, y el efecto CRT puesto en otro tema (Ondas).
+while read -r name w h d pad <&3; do
+  case "$name" in ""|"#"*) continue ;; esac
+  adb shell wm size "${w}x${h}"
+  adb shell wm density "$d"
+  sleep 2
+  pat=(--es demo_style ARCADE --es demo_theme HOF --ez demo_gamepad "$pad")
+  shot "patrulla-$name-1-tienda"  --es demo_tab STORE "${pat[@]}"
+  shot "patrulla-$name-2-ficha"   --es demo_tab STORE --ez demo_game true "${pat[@]}"
+  shot "patrulla-$name-3-ajustes" --es demo_tab SETTINGS --es demo_section THEME "${pat[@]}"
+done 3<<'PATRULLA'
+4x3-horizontal      1280 960  280 true
+8x7                 1024 896  240 true
+640x480             640  480  160 true
+PATRULLA
+adb shell wm size 1920x1080
+adb shell wm density 400
+sleep 2
+shot "crt-WAVES-tienda" --es demo_tab STORE --es demo_style WAVES --ez demo_crt true --ez demo_gamepad true
+shot_key "patrulla-seleccion" --es demo_tab STORE --es demo_style ARCADE --es demo_theme HOF --ez demo_gamepad true
+
 adb shell wm size reset
 adb shell wm density reset
 ls -1 "$OUT" | wc -l

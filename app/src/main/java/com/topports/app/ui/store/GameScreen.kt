@@ -241,6 +241,10 @@ fun GameScreen(vm: AppViewModel, gameId: Long) {
     val hearts = vm.graph.channel.heartsOf(game, allHearts).second
     val heartScope = rememberCoroutineScope()
     val header: @Composable () -> Unit = {
+        // Con un fondo de imagen (Patrulla), la cabecera va en su recuadro: si no, el tamaño, la
+        // fecha y los avisos quedan encima de los edificios y cuesta leerlos.
+        val boxed = Px.style.spec.backdrop == com.topports.app.ui.theme.Backdrop.CITY
+        Column(if (boxed) Modifier.fillMaxWidth().pixelFrame().padding(horizontal = 8.dp, vertical = 6.dp) else Modifier.fillMaxWidth()) {
         Text(game.title.pxCaps(), style = PxText.title.copy(color = Px.yellow))
         if (game.tags.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
@@ -284,6 +288,7 @@ fun GameScreen(vm: AppViewModel, gameId: Long) {
                 "Pide ${ramText(needRam)} GB de RAM y esta consola tiene $haveRam GB: puede ir mal o cerrarse.",
                 style = PxText.small.copy(color = Px.orange),
             )
+        }
         }
         Spacer(Modifier.height(10.dp))
     }
