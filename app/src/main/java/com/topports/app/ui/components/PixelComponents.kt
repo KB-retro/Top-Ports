@@ -1094,3 +1094,66 @@ fun HeartButton(count: Int, mine: Boolean, onClick: () -> Unit, modifier: Modifi
         Text(count.toString(), style = PxText.label.copy(color = if (mine) Px.red else Px.white))
     }
 }
+
+/**
+ * Fila de botones que se adapta al ancho de la pantalla: si no caben en una línea, se encogen un
+ * poco todos por igual (hasta [minScale]) en vez de dejar uno o dos solos en la línea siguiente.
+ * Solo si ni así caben pasan a otra línea, como en un FlowRow. Se encogen al dibujarse (no cambia
+ * la letra): el foco, los toques y el mando siguen igual.
+ */
+@Composable
+fun FitRow(
+    modifier: Modifier = Modifier,
+    spacing: Dp = 8.dp,
+    lineSpacing: Dp = 8.dp,
+    minScale: Float = 0.72f,
+    align: Alignment.Horizontal = Alignment.Start,
+    content: @Composable () -> Unit,
+) {
+    androidx.compose.ui.layout.Layout(content, modifier) { measurables, constraints ->
+        val gap = spacing.roundToPx()
+        val lineGap = lineSpacing.roundToPx()
+        val items = measurables.map { it.measure(androidx.compose.ui.unit.Constraints()) }
+        if (items.isEmpty()) return@Layout layout(constraints.minWidth, constraints.minHeight) {}
+        val natural = items.sumOf { it.width }
+        val gaps = gap * (items.size - 1)
+        val avail = if (constraints.hasBoundedWidth) constraints.maxWidth else natural + gaps
+        val scale = if (natural + gaps <= avail) 1f
+        else ((avail - gaps).toFloat() / natural).coerceIn(minScale, 1f)
+        // Reparto en líneas con los anchos ya encogidos.
+        val lines = mutableListOf(mutableListOf<androidx.compose.ui.layout.Placeable>())
+        var x = 0
+        for (p in items) {
+            val w = (p.width * scale).toInt()
+            if (lines.last().isNotEmpty() && x + w > avail) {
+                lines += mutableListOf<androidx.compose.ui.layout.Placeable>()
+                x = 0
+            }
+            lines.last() += p
+            x += w + gap
+        }
+        fun lineWidth(line: List<androidx.compose.ui.layout.Placeable>) =
+            line.sumOf { (it.width * scale).toInt() } + gap * (line.size - 1)
+        fun lineHeight(line: List<androidx.compose.ui.layout.Placeable>) =
+            line.maxOf { (it.height * scale).toInt() }
+        val width = maxOf(lines.maxOf(::lineWidth), constraints.minWidth).coerceAtMost(avail.coerceAtLeast(constraints.minWidth))
+        val height = (lines.sumOf(::lineHeight) + lineGap * (lines.size - 1)).coerceAtLeast(constraints.minHeight)
+        layout(width, height) {
+            var y = 0
+            for (line in lines) {
+                val h = lineHeight(line)
+                var lx = align.align(lineWidth(line), width, layoutDirection)
+                for (p in line) {
+                    val ph = (p.height * scale).toInt()
+                    p.placeWithLayer(lx, y + (h - ph) / 2) {
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+                    }
+                    lx += (p.width * scale).toInt() + gap
+                }
+                y += h + lineGap
+            }
+        }
+    }
+}

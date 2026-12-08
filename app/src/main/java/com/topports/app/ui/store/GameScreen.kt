@@ -82,6 +82,7 @@ import com.topports.app.telegram.ChannelRepository
 import com.topports.app.ui.AppViewModel
 import com.topports.app.ui.Tab
 import com.topports.app.ui.components.DialogButtons
+import com.topports.app.ui.components.FitRow
 import com.topports.app.ui.components.PixelButton
 import com.topports.app.ui.components.PixelDialog
 import com.topports.app.ui.components.PixelPanel
@@ -649,7 +650,7 @@ private fun PackageRow(
                 Text("Extraído en $unpackedDir", style = PxText.small.copy(color = Px.green))
             }
 
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FitRow(spacing = 8.dp, lineSpacing = 8.dp) {
                 // Un único botón principal que cambia de texto (Descargar → Pausar → Instalar…):
                 // así el mando no pierde la selección al cambiar el estado.
                 val (label, mainColor) = when {

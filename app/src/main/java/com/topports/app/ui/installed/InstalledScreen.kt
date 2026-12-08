@@ -44,6 +44,7 @@ import kotlinx.coroutines.withContext
 import com.topports.app.ui.AppViewModel
 import com.topports.app.ui.Tab
 import com.topports.app.ui.components.DialogButtons
+import com.topports.app.ui.components.FitRow
 import com.topports.app.ui.components.PixelButton
 import com.topports.app.ui.components.PixelDialog
 import com.topports.app.ui.components.PixelPanel
@@ -168,11 +169,7 @@ fun InstalledScreen(vm: AppViewModel) {
                     }
                 }
                 Spacer(Modifier.size(8.dp))
-                FlowRow(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                FitRow(Modifier.fillMaxWidth(), align = Alignment.End) {
                     if (update != null) {
                         // Abre la ficha del post nuevo, donde está el archivo para descargar.
                         PixelButton("Actualizar", onClick = {

@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.topports.app.ui.components.DialogButtons
+import com.topports.app.ui.components.FitRow
 import com.topports.app.ui.components.PixelButton
 import com.topports.app.ui.components.PixelDialog
 import com.topports.app.ui.components.pixelClickable
@@ -276,36 +277,14 @@ private fun MainScreen(vm: AppViewModel) {
                 Box(Modifier.fillMaxWidth().height(3.dp).background(Px.black))
                 content(Modifier.weight(1f).fillMaxWidth())
                 Box(Modifier.fillMaxWidth().height(3.dp).background(Px.black))
-                // Seis pestañas no caben en un móvil en vertical: la barra se desplaza y siempre
-                // deja a la vista la pestaña abierta (si no, AJUSTES quedaba cortada en el borde).
-                val barScroll = rememberScrollState()
-                val tabSpans = remember { mutableStateMapOf<Tab, Pair<Int, Int>>() }
-                var barWidth by remember { mutableIntStateOf(0) }
-                LaunchedEffect(vm.tab, barWidth, tabSpans[vm.tab]) {
-                    val (start, end) = tabSpans[vm.tab] ?: return@LaunchedEffect
-                    val target = (start + end) / 2 - barWidth / 2
-                    barScroll.animateScrollTo(target.coerceIn(0, barScroll.maxValue))
-                }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(Px.navy)
-                        .onSizeChanged { barWidth = it.width }
-                        .horizontalScroll(barScroll)
-                        // Al menos tan ancha como la pantalla: si las pestañas caben, van centradas.
-                        .widthIn(min = screenWidth)
-                        .padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                // Todas las pestañas a la vista en una línea: en móviles estrechos se encogen un poco
+                // en vez de tener que desplazar la barra (antes AJUSTES quedaba cortada en el borde).
+                FitRow(
+                    Modifier.fillMaxWidth().background(Px.navy).padding(8.dp),
+                    minScale = 0.55f,
+                    align = Alignment.CenterHorizontally,
                 ) {
-                    Tab.entries.forEach { tab ->
-                        tabButton(
-                            tab,
-                            Modifier.onGloballyPositioned {
-                                val x = it.positionInParent().x.toInt()
-                                tabSpans[tab] = x to x + it.size.width
-                            },
-                        )
-                    }
+                    Tab.entries.forEach { tab -> tabButton(tab, Modifier) }
                     exitButton(Modifier)
                 }
             }

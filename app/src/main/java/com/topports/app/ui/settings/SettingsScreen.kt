@@ -51,6 +51,7 @@ import com.topports.app.storage.Storage
 import com.topports.app.ui.AppViewModel
 import com.topports.app.ui.SettingsSection
 import com.topports.app.ui.components.DialogButtons
+import com.topports.app.ui.components.FitRow
 import com.topports.app.ui.components.PixelButton
 import com.topports.app.ui.components.PixelDialog
 import com.topports.app.ui.components.PixelPanel
@@ -141,7 +142,7 @@ fun SettingsScreen(vm: AppViewModel) {
         // Secciones: solo se muestra la elegida para que Ajustes no sea una lista larguísima.
         item {
             // Hueco de 6 dp: con 8 las 9 secciones no caben en una línea en pantallas 4:3.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FitRow(spacing = 6.dp, lineSpacing = 8.dp) {
                 SettingsSection.entries.forEach { section ->
                     val selected = vm.settingsSection == section
                     // Con una versión nueva de la app, la sección Versión se marca en verde.
@@ -224,7 +225,7 @@ fun SettingsScreen(vm: AppViewModel) {
                             "Solo con la app en pantalla.",
                         style = PxText.small,
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FitRow(spacing = 8.dp, lineSpacing = 8.dp) {
                         // Alta (la de por defecto) primero.
                         listOf(3 to "Alta", 2 to "Media", 1 to "Baja", 0 to "No").forEach { (level, label) ->
                             PixelButton(
@@ -245,7 +246,7 @@ fun SettingsScreen(vm: AppViewModel) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Para los sonidos de menú y la música, con cualquier tema.", style = PxText.small)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FitRow(spacing = 8.dp, lineSpacing = 8.dp) {
                         com.topports.app.ui.RetroSound.SoundType.entries.forEach { type ->
                             val selected = vm.soundType == type
                             PixelButton(
@@ -273,7 +274,7 @@ fun SettingsScreen(vm: AppViewModel) {
                             "${vm.settingsFile().path}. Cópialo a la otra consola en la misma carpeta.",
                         style = PxText.small,
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FitRow(spacing = 8.dp, lineSpacing = 8.dp) {
                         PixelButton("Guardar copia", onClick = {
                             work { toast("Guardado en ${vm.exportSettings().path}") }
                         }, color = Px.blue, small = true, enabled = !busy)
@@ -355,7 +356,7 @@ fun SettingsScreen(vm: AppViewModel) {
                                 "Una SD en FAT32 no admite archivos de más de 4 GB.",
                             style = PxText.small,
                         )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FitRow(spacing = 8.dp, lineSpacing = 8.dp) {
                             PixelButton("Cambiar carpeta", onClick = {
                                 if (!Storage.hasAllFilesAccess(context)) {
                                     toast("Primero da el permiso de todos los archivos (Permisos, más abajo)")
@@ -407,7 +408,7 @@ fun SettingsScreen(vm: AppViewModel) {
                         Text("Descargas a la vez", style = PxText.body)
                         Text("Las demás esperan en cola, por orden de petición.", style = PxText.small)
                         var parallel by remember(vm.settingsResets) { mutableIntStateOf(vm.graph.tasks.maxParallel) }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FitRow(spacing = 8.dp, lineSpacing = 8.dp) {
                             // 2 (el de por defecto) primero.
                             listOf(2, 1, 3, 0).forEach { n ->
                                 PixelButton(
@@ -462,7 +463,7 @@ fun SettingsScreen(vm: AppViewModel) {
                             )
                         }
                         if (busy) PixelProgress(null, Modifier.fillMaxWidth())
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FitRow(spacing = 8.dp, lineSpacing = 8.dp) {
                             // Pide confirmar: hay que reiniciar la app para que TDLib suelte la caché.
                             PixelButton("Borrar caché", onClick = { confirmClearCache = true }, color = Px.blue, small = true, enabled = !busy)
                             PixelButton("Buscar huérfanos", onClick = {
@@ -614,7 +615,7 @@ fun SettingsScreen(vm: AppViewModel) {
                         AnimPreview()
                         Text(Px.anim.description, style = PxText.small.copy(color = Px.white), modifier = Modifier.weight(1f))
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FitRow(spacing = 10.dp, lineSpacing = 10.dp) {
                         UiAnim.entries.forEach { anim ->
                             val selected = Px.anim == anim
                             PixelButton(

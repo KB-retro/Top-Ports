@@ -28,6 +28,7 @@ import com.topports.app.storage.Storage
 import com.topports.app.ui.AppViewModel
 import com.topports.app.updates.InstallRegistry
 import com.topports.app.ui.components.DialogButtons
+import com.topports.app.ui.components.FitRow
 import com.topports.app.ui.components.PixelButton
 import com.topports.app.ui.components.PixelDialog
 import com.topports.app.ui.components.PixelPanel
@@ -111,7 +112,7 @@ fun TasksScreen(vm: AppViewModel) {
                         Text("Se extraerá en: ${Storage.displayPath(context, dest)}", style = PxText.small.copy(color = Px.yellow))
                     }
                     error?.let { Text(it, style = PxText.small.copy(color = Px.red)) }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FitRow(spacing = 8.dp, lineSpacing = 8.dp) {
                         if (active || queued) {
                             PixelButton("Pausar", onClick = { vm.graph.tasks.pauseDownload(p) }, color = Px.yellow, small = true)
                         } else {

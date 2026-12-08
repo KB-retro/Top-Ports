@@ -68,6 +68,7 @@ import com.topports.app.ui.SortMode
 import com.topports.app.ui.FAVORITES_FILTER
 import java.text.Collator
 import java.util.Locale
+import com.topports.app.ui.components.FitRow
 import com.topports.app.ui.components.PixelButton
 import com.topports.app.ui.components.PixelPanel
 import com.topports.app.ui.components.PixelProgress
@@ -260,7 +261,7 @@ fun CatalogScreen(vm: AppViewModel) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         searchButtons()
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FitRow(spacing = 8.dp, lineSpacing = 8.dp) {
                         filterButtons()
                     }
                 }
