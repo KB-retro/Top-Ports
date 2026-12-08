@@ -274,7 +274,7 @@ fun CatalogScreen(vm: AppViewModel) {
             Text(
                 when {
                     state.loading -> "ESCANEANDO… ${state.scannedMessages} MENSAJES"
-                    else -> "${games.size} JUEGOS" +
+                    else -> "${games.size} ${if (games.size == 1) "JUEGO" else "JUEGOS"}" +
                         (if (state.channelTitle.isNotBlank()) " · ${state.channelTitle.uppercase()}" else "") +
                         // Espacio libre de la consola, a la vista mientras se elige qué descargar.
                         (if (freeSpace >= 0) " · LIBRE ${FileNames.formatSize(freeSpace)}" else "")
