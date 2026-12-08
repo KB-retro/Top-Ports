@@ -286,6 +286,9 @@ object FocusPulse {
     var value by mutableFloatStateOf(1f)
 }
 
+/** Letra de brocha del título en vertical, parecida a la del logo de Patrulla Retro (Bangers). */
+val BrandFont = FontFamily(Font(R.font.bangers))
+
 /** Letra de 8 bits de los títulos de la web del Sorteo HoF (Press Start 2P). */
 val PressStartFont = FontFamily(Font(R.font.press_start_2p))
 

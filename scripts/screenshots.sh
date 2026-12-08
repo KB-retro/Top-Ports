@@ -150,6 +150,8 @@ done 3<<'PATRULLA'
 4x3-horizontal      1280 960  280 true
 8x7                 1024 896  240 true
 640x480             640  480  160 true
+4x3-vertical        960  1280 320 false
+21x9-vertical       823  1920 320 false
 PATRULLA
 adb shell wm size 1920x1080
 adb shell wm density 400

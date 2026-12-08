@@ -47,10 +47,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.border
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -209,7 +209,6 @@ private fun MainScreen(vm: AppViewModel) {
         // Medidas guardadas aquí: dentro de Row/Column no se pueden leer las de BoxWithConstraints.
         val screenHeight = maxHeight
         val screenWidth = maxWidth
-        val narrowTitle = maxWidth < 360.dp
         if (landscape) {
             // El menú se adapta a la pantalla: 16:9 y 16:10 lo ven completo; 4:3 bajas y 21:9 quitan
             // la ayuda y encogen el logo; si aun así no caben, las pestañas se desplazan.
@@ -264,25 +263,15 @@ private fun MainScreen(vm: AppViewModel) {
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                Row(
-                    Modifier.fillMaxWidth().background(Px.navy).padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        buildAnnotatedString {
-                            withStyle(SpanStyle(color = Px.orange)) { append("TOP") }
-                            withStyle(SpanStyle(color = Px.blue)) { append(" PORTS") }
-                            withStyle(SpanStyle(color = Px.green)) { append(" ANDROID") }
-                        },
-                        // En móviles estrechos el título se encoge para caber en una línea.
-                        style = if (narrowTitle) PxText.title.let { it.copy(fontSize = it.fontSize * 0.8f, lineHeight = it.lineHeight * 0.8f) } else PxText.title,
-                        maxLines = 1,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f).pixelClickable {
+                Box(
+                    Modifier.fillMaxWidth().background(Px.navy).padding(horizontal = 12.dp, vertical = 8.dp)
+                        .pixelClickable {
                             vm.tab = Tab.STORE
                             vm.selectedGameId = null
                         },
-                    )
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BrandTitle(screenWidth)
                 }
                 Box(Modifier.fillMaxWidth().height(3.dp).background(Px.black))
                 content(Modifier.weight(1f).fillMaxWidth())
@@ -346,4 +335,54 @@ private fun Context.findActivity(): Activity? {
         c = c.baseContext
     }
     return null
+}
+
+/**
+ * Título de la barra de arriba en vertical, como el logo de Patrulla Retro: "TOP PORTS" con letra
+ * de brocha inclinada y "ANDROID" con las letras separadas en una franja. El tamaño sale del ancho
+ * de la pantalla, así cabe igual en un móvil estrecho que en una tableta.
+ */
+@Composable
+private fun BrandTitle(screenWidth: androidx.compose.ui.unit.Dp) {
+    // Rojo y azul del logo con la paleta Patrulla; con las demás, sus colores de siempre.
+    val patrulla = Px.theme == com.topports.app.ui.theme.AppTheme.HOF
+    val brush = if (patrulla) androidx.compose.ui.graphics.Color(0xFFE11D2E) else Px.orange
+    val band = if (patrulla) androidx.compose.ui.graphics.Color(0xFF5BC0EB) else Px.blue
+    val big = (screenWidth.value / 10f).coerceIn(24f, 40f)
+    val outline = androidx.compose.ui.graphics.Shadow(
+        androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.85f),
+        androidx.compose.ui.geometry.Offset(3f, 3f),
+        blurRadius = 1f,
+    )
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            "TOP PORTS",
+            style = androidx.compose.ui.text.TextStyle(
+                fontFamily = com.topports.app.ui.theme.BrandFont,
+                fontSize = big.sp,
+                lineHeight = (big * 1.05f).sp,
+                letterSpacing = 0.02.em,
+                color = brush,
+                shadow = outline,
+            ),
+            maxLines = 1,
+        )
+        Text(
+            "ANDROID",
+            style = androidx.compose.ui.text.TextStyle(
+                fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                fontSize = (big * 0.36f).sp,
+                lineHeight = (big * 0.46f).sp,
+                letterSpacing = 0.55.em,
+                color = androidx.compose.ui.graphics.Color.White,
+            ),
+            maxLines = 1,
+            modifier = Modifier
+                .offset(y = (-big * 0.12f).dp)
+                .background(band, androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+                .border(1.5.dp, androidx.compose.ui.graphics.Color(0xFF0B3D91), androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+                .padding(start = (big * 0.5f).dp, end = (big * 0.3f).dp, top = 1.dp, bottom = 1.dp),
+        )
+    }
 }
