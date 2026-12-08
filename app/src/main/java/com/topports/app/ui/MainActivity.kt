@@ -32,6 +32,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Preferencias guardadas en Ajustes: tema de colores y botones A/B.
         val prefs = getSharedPreferences("ui", MODE_PRIVATE)
+        // Patrulla pasa a ser el tema y la paleta de todos, una sola vez: quien luego elija
+        // otro en Ajustes se lo queda.
+        if (!prefs.getBoolean("patrullaDefault", false)) {
+            prefs.edit()
+                .putString("uiStyle", UiStyle.ARCADE.name)
+                .putString("theme", AppTheme.HOF.name)
+                .putBoolean("patrullaDefault", true)
+                .apply()
+        }
         Px.theme = AppTheme.fromName(prefs.getString("theme", null))
         Px.style = UiStyle.fromName(prefs.getString("uiStyle", null))
         Px.anim = UiAnim.fromName(prefs.getString("anim", null))

@@ -53,6 +53,22 @@ private fun c(hex: Long) = Color(0xFF000000 or hex)
 
 /** Paletas de colores elegibles en Ajustes (en la interfaz, "Paleta de colores"). */
 enum class AppTheme(val label: String, val palette: PxPalette) {
+    // La de por defecto, primera.
+    // "Patrulla": los colores de la web del Sorteo HoF (Patrulla Retro): violeta muy oscuro, neón
+    // morado en los recuadros, títulos dorados, cian en campos y botones, y rosa en lo marcado (el "naranja"
+    // es el color de lo elegido en toda la app: la pestaña activa de la web es rosa).
+    HOF(
+        "Patrulla",
+        PxPalette(
+            black = c(0x000000), night = c(0x000000), navy = c(0x0C0822), navyDark = c(0x020617),
+            purple = c(0xA855F7), darkGreen = c(0x16A34A), brown = c(0xD97706), darkGrey = c(0x475569),
+            grey = c(0x94A3B8), white = c(0xF8FAFC), red = c(0xEF4444), orange = c(0xEC4899),
+            // Dorado más intenso que el de la web: títulos, secciones y filo de los recuadros.
+            yellow = c(0xFCD34D), green = c(0x22C55E), blue = c(0x22D3EE), lavender = c(0xC4B5FD),
+            pink = c(0xEC4899),
+            focus = c(0xFBBF24),
+        ),
+    ),
     NES(
         "NES",
         PxPalette(
@@ -207,25 +223,10 @@ enum class AppTheme(val label: String, val palette: PxPalette) {
             focus = c(0xFFB000),
         ),
     ),
-    // "Patrulla": los colores de la web del Sorteo HoF (Patrulla Retro): violeta muy oscuro, neón
-    // morado en los recuadros, títulos dorados, cian en campos y botones, y rosa en lo marcado (el "naranja"
-    // es el color de lo elegido en toda la app: la pestaña activa de la web es rosa).
-    HOF(
-        "Patrulla",
-        PxPalette(
-            black = c(0x000000), night = c(0x000000), navy = c(0x0C0822), navyDark = c(0x020617),
-            purple = c(0xA855F7), darkGreen = c(0x16A34A), brown = c(0xD97706), darkGrey = c(0x475569),
-            grey = c(0x94A3B8), white = c(0xF8FAFC), red = c(0xEF4444), orange = c(0xEC4899),
-            // Dorado más intenso que el de la web: títulos, secciones y filo de los recuadros.
-            yellow = c(0xFCD34D), green = c(0x22C55E), blue = c(0x22D3EE), lavender = c(0xC4B5FD),
-            pink = c(0xEC4899),
-            focus = c(0xFBBF24),
-        ),
-    ),
     ;
 
     companion object {
-        fun fromName(name: String?) = entries.firstOrNull { it.name == name } ?: NES
+        fun fromName(name: String?) = entries.firstOrNull { it.name == name } ?: HOF
     }
 }
 
@@ -234,7 +235,7 @@ enum class AppTheme(val label: String, val palette: PxPalette) {
  * se vuelve a pintar con la paleta nueva.
  */
 object Px {
-    var theme by mutableStateOf(AppTheme.NES)
+    var theme by mutableStateOf(AppTheme.HOF)
 
     /** Animación al cambiar de pestaña, abrir un juego o abrir la app. */
     var anim by mutableStateOf(UiAnim.FADE)
@@ -254,7 +255,7 @@ object Px {
     var minPressStartSp by mutableFloatStateOf(0f)
 
     /** Tema: estilo de interfaz (letras, marcos, barras y fondo); se combina con cualquier paleta ([theme]). */
-    var style by mutableStateOf(UiStyle.WAVES)
+    var style by mutableStateOf(UiStyle.ARCADE)
     private val p get() = theme.palette
 
     val black get() = p.black
@@ -436,6 +437,22 @@ data class StyleSpec(
  * los colores (eso es la paleta).
  */
 enum class UiStyle(val label: String, val description: String, val spec: StyleSpec) {
+    // El de por defecto, primero.
+    ARCADE(
+        "Patrulla",
+        "Como la web del Sorteo HoF de Patrulla Retro: neón morado y dorado, letra pixel de 8 bits, la ciudad de noche y efecto CRT.",
+        StyleSpec(
+            headFont = PressStartFont,
+            labelFont = PressStartFont,
+            bodyFont = FontFamily.SansSerif, bodyFontRes = null,
+            // Press Start 2P es muy ancha: va más pequeña para caber lo mismo (nunca por debajo de
+            // 8 píxeles reales, ver [Px.minPressStartSp]). Los textos largos, con la del sistema.
+            title = lineTitle(10.5f), heading = lineHeading(8.5f), label = lineLabel(7.6f),
+            tiny = lineTiny(6.6f), body = lineBody(15f), small = lineSmall(13.5f),
+            headSpacing = 0.04f, uppercase = false, frame = FrameKind.ARCADE, stroke = 2.dp, radius = 8.dp,
+            blocks = false, backdrop = Backdrop.CITY, marker = "▶", glow = true, crt = true,
+        ),
+    ),
     WAVES(
         "Ondas",
         "Suave y moderno, como XMB: letra fina, cristal, esquinas redondas y ondas de fondo.",
@@ -534,26 +551,11 @@ enum class UiStyle(val label: String, val description: String, val spec: StyleSp
             backdrop = Backdrop.SWIRL, marker = "◉",
         ),
     ),
-    ARCADE(
-        "Patrulla",
-        "Como la web del Sorteo HoF de Patrulla Retro: neón morado y dorado, letra pixel de 8 bits, la ciudad de noche y efecto CRT.",
-        StyleSpec(
-            headFont = PressStartFont,
-            labelFont = PressStartFont,
-            bodyFont = FontFamily.SansSerif, bodyFontRes = null,
-            // Press Start 2P es muy ancha: va más pequeña para caber lo mismo (nunca por debajo de
-            // 8 píxeles reales, ver [Px.minPressStartSp]). Los textos largos, con la del sistema.
-            title = lineTitle(10.5f), heading = lineHeading(8.5f), label = lineLabel(7.6f),
-            tiny = lineTiny(6.6f), body = lineBody(15f), small = lineSmall(13.5f),
-            headSpacing = 0.04f, uppercase = false, frame = FrameKind.ARCADE, stroke = 2.dp, radius = 8.dp,
-            blocks = false, backdrop = Backdrop.CITY, marker = "▶", glow = true, crt = true,
-        ),
-    ),
     ;
 
     companion object {
-        // Ondas por defecto; los temas que ya no existen (Pixel, Terminal) también pasan a Ondas.
-        fun fromName(name: String?) = entries.firstOrNull { it.name == name } ?: WAVES
+        // Patrulla por defecto; los temas que ya no existen (Pixel, Terminal) también pasan a él.
+        fun fromName(name: String?) = entries.firstOrNull { it.name == name } ?: ARCADE
     }
 }
 

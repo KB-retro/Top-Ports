@@ -60,7 +60,7 @@ art/, licenses/          Logo y licencias de terceros (se muestran en Ajustes �
 | `ui/Gamepad.kt`, `ui/MainActivity.kt` | Mando: A/B (intercambiables), L1/R1 (filas en la tienda, secciones en Ajustes), L2/R2, X, Y, SELECT y stick derecho (descripción de la ficha y Ajustes). `lockSquareScreensToLandscape()` para pantallas con proporción < 1.26. |
 | `ui/store/*` | Tienda (`CatalogScreen`), ficha (`GameScreen`) y popup de novedades. |
 | `ui/settings/*` | Ajustes por secciones: Versión (con Permisos y Controles —mando dibujado, `ControlsHelp.kt`— plegados, y Restablecer ajustes), Almacenamiento, Sonido, Temas, Mando, Cuenta y Legal (aviso legal, privacidad y licencias, plegados). |
-| `ui/theme/PixelTheme.kt` | **Paletas de colores** (`AppTheme`: NES —por defecto—, PICO-8, Game Boy, NES, SNES, Mega Drive, PSX…) y **temas** (`UiStyle`: Ondas —por defecto—, Plano, RPG 16 bits, Neón, Relieve, Cartucho, Híbrida y Espiral), que se combinan. En la interfaz se llaman "Paleta de colores" y "Temas". Un tema (`StyleSpec`) fija letras, tamaños, mayúsculas, tipo de recuadro, barra de progreso y fondo. Todos los temas comparten el alto de línea (botones, pestañas y logo miden igual) y los tamaños de letra salen de igualar el **ancho** de un texto de muestra con la letra del sistema, para que quepan las mismas opciones por línea. `UiAnim` son las animaciones de cambio de pantalla. |
+| `ui/theme/PixelTheme.kt` | **Paletas de colores** (`AppTheme`: Patrulla —por defecto—, NES, PICO-8, Game Boy, NES, SNES, Mega Drive, PSX…) y **temas** (`UiStyle`: Patrulla —por defecto—, Ondas, Plano, RPG 16 bits, Neón, Relieve, Cartucho, Híbrida y Espiral), que se combinan. En la interfaz se llaman "Paleta de colores" y "Temas". Un tema (`StyleSpec`) fija letras, tamaños, mayúsculas, tipo de recuadro, barra de progreso y fondo. Todos los temas comparten el alto de línea (botones, pestañas y logo miden igual) y los tamaños de letra salen de igualar el **ancho** de un texto de muestra con la letra del sistema, para que quepan las mismas opciones por línea. `UiAnim` son las animaciones de cambio de pantalla. |
 | `ui/components/PxTransition.kt` | Animación al cambiar de pestaña, abrir una ficha y abrir la app: Fundido, Deslizar, Cortinilla, Persiana, Píxeles o ninguna. |
 | `ui/components/PixelComponents.kt` | `pixelFrame` dibuja cada recuadro según `Px.style`; `pxBackdrop` es el fondo (barrido, ondas, degradado). Usar `pxCaps()` en vez de `uppercase()` para títulos. |
 
@@ -208,7 +208,9 @@ Probado solo en CI y en el emulador. Falta que el usuario confirme:
     de carátula mientras se lee el canal por primera vez. Falta revisarlo en 8:7 y 4:3 con una
     compilación con capturas.
 15. Tema "Patrulla" (`UiStyle.ARCADE`) + paleta "Patrulla" (`AppTheme.HOF`), como la web del
-    Sorteo HoF; los últimos de cada lista, no son los de por defecto. Fondo de la ciudad
+    Sorteo HoF; son los de por defecto y van primeros en cada lista. Se impusieron a todos una
+    sola vez (bandera `patrullaDefault` en prefs "ui", en `MainActivity`); después cada uno
+    puede cambiarlos en Ajustes y se respeta. Fondo de la ciudad
     (`drawable-nodpi/fondo_hof.webp`, sin el logo), Press Start 2P en títulos y botones (nunca por
     debajo de 8 px reales), marco `FrameKind.ARCADE` con filo dorado. Efecto CRT (`pxCrtOverlay`:
     líneas y esquinas oscuras) para cualquier tema: `Px.crt` null = lo del tema (Patrulla sí).
