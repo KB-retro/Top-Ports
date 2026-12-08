@@ -292,6 +292,16 @@ private fun DrawScope.drawArcade(fill: Color, border: Color, t: Float, r: Float,
     val ring = Size(inner.width - t, inner.height - t)
     drawRoundRect(tube.copy(alpha = 0.10f), inset + half, ring, cr, style = Stroke(t * 4))
     drawRoundRect(tube, inset + half, ring, cr, style = Stroke(t))
+    // Filo dorado por dentro de los recuadros normales, como el marco de una recreativa.
+    if (border == Px.white) {
+        val g = 1.dp.toPx()
+        val gi = inset + Offset(t + g * 1.5f, t + g * 1.5f)
+        drawRoundRect(
+            Px.yellow.copy(alpha = 0.5f), gi,
+            Size(inner.width - 2 * (t + g * 1.5f), inner.height - 2 * (t + g * 1.5f)),
+            CornerRadius((r - t).coerceAtLeast(0f)), style = Stroke(g),
+        )
+    }
 }
 
 /** Relieve: línea negra, luz arriba a la izquierda, sombra abajo a la derecha. */
@@ -372,15 +382,24 @@ private fun DrawScope.drawWindow(fill: Color, border: Color, t: Float, r: Float,
 }
 
 /**
- * Líneas de tele antigua por encima de todo (como las de la web del HoF), en los temas que las
- * llevan y si no se han quitado en Ajustes. No tapan los toques: solo se dibujan.
+ * Efecto CRT ligero por encima de todo (como el de la web del HoF): líneas de barrido finas y
+ * las esquinas algo más oscuras, como una tele de tubo. Lo trae Patrulla y se puede poner o
+ * quitar en cualquier tema (Ajustes → Temas). No tapa los toques: solo se dibuja.
  */
 fun Modifier.pxCrtOverlay(): Modifier = composed {
-    if (!Px.style.spec.crt || !Px.crt) return@composed this
-    val lines = tileBrush(3.dp) { cell -> drawRect(Color.Black.copy(alpha = 0.16f), Offset.Zero, Size(cell, 1.dp.toPx())) }
+    if (!Px.crtOn) return@composed this
+    val lines = tileBrush(3.dp) { cell -> drawRect(Color.Black.copy(alpha = 0.12f), Offset.Zero, Size(cell, 1.dp.toPx())) }
     drawWithContent {
         drawContent()
         drawRect(lines)
+        drawRect(
+            Brush.radialGradient(
+                0.6f to Color.Transparent,
+                1f to Color.Black.copy(alpha = 0.28f),
+                center = Offset(size.width / 2, size.height / 2),
+                radius = maxOf(size.width, size.height) * 0.75f,
+            ),
+        )
     }
 }
 
@@ -928,12 +947,14 @@ fun SectionTitle(text: String, color: Color = Px.yellow, modifier: Modifier = Mo
     Row(modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         val marker = Px.style.spec.marker
         // Recreativa: las secciones como los títulos de la web del HoF (letra de 8 bits que brilla).
+        // En Patrulla, todas las secciones en dorado (como los títulos de la web).
         val glow = Px.style.spec.glow
+        val tint = if (glow) Px.yellow else color
         val style = if (glow) {
-            PxText.heading.copy(color = color, shadow = androidx.compose.ui.graphics.Shadow(color.copy(alpha = 0.6f), blurRadius = 10f))
+            PxText.heading.copy(color = tint, shadow = androidx.compose.ui.graphics.Shadow(tint.copy(alpha = 0.6f), blurRadius = 10f))
         } else PxText.label.copy(color = color)
-        if (marker == null) Box(Modifier.width(8.dp).height(8.dp).background(color))
-        else Text(marker, style = PxText.label.copy(color = color))
+        if (marker == null) Box(Modifier.width(8.dp).height(8.dp).background(tint))
+        else Text(marker, style = PxText.label.copy(color = tint))
         Spacer(Modifier.width(8.dp))
         Text(text.pxCaps(), style = style)
     }

@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
         Px.theme = AppTheme.fromName(prefs.getString("theme", null))
         Px.style = UiStyle.fromName(prefs.getString("uiStyle", null))
         Px.anim = UiAnim.fromName(prefs.getString("anim", null))
-        Px.crt = prefs.getBoolean("crt", true)
+        Px.crt = if (prefs.contains("crt")) prefs.getBoolean("crt", true) else null
         RetroSound.enabled = prefs.getBoolean("sounds", true)
         RetroSound.type = RetroSound.SoundType.fromName(prefs.getString("soundType", null))
         ChipMusic.init(this)
@@ -107,6 +107,7 @@ class MainActivity : ComponentActivity() {
         // Capturas de cada estilo y tema: --es demo_style WAVES --es demo_theme SNES
         intent.getStringExtra("demo_style")?.let { Px.style = UiStyle.fromName(it) }
         intent.getStringExtra("demo_theme")?.let { Px.theme = AppTheme.fromName(it) }
+        if (intent.hasExtra("demo_crt")) Px.crt = intent.getBooleanExtra("demo_crt", false)
         // Las capturas se hacen sin animación, para no pillar una pantalla a medias.
         Px.anim = UiAnim.fromName(intent.getStringExtra("demo_anim") ?: UiAnim.NONE.name)
         intent.getStringExtra("demo_tab")?.let { name -> Tab.entries.firstOrNull { it.name == name }?.let { vm.tab = it } }

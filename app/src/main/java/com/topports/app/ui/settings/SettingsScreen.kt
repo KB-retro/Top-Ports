@@ -590,15 +590,16 @@ fun SettingsScreen(vm: AppViewModel) {
                         UiStyle.entries.forEach { style -> StyleChip(style, selected = Px.style == style) { vm.setStyle(style) } }
                     }
                     Text(Px.style.description, style = PxText.small.copy(color = Px.white))
-                    // Como el botón "CRT ON/OFF" de la web: hay quien lee mejor sin las líneas.
-                    if (Px.style.spec.crt) {
+                    // Como el botón "CRT ON/OFF" de la web, para cualquier tema (Patrulla lo trae puesto).
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         PixelButton(
-                            if (Px.crt) "📺 Líneas de tele: SÍ" else "📺 Líneas de tele: NO",
-                            onClick = { vm.setCrt(!Px.crt) },
-                            color = if (Px.crt) Px.blue else Px.navyDark,
-                            textColor = if (Px.crt) Px.black else Px.white,
+                            if (Px.crtOn) "📺 Efecto CRT: SÍ" else "📺 Efecto CRT: NO",
+                            onClick = { vm.setCrt(!Px.crtOn) },
+                            color = if (Px.crtOn) Px.blue else Px.navyDark,
+                            textColor = if (Px.crtOn) Px.black else Px.white,
                             small = true,
                         )
+                        Text("Líneas de tele antigua en todos los temas.", style = PxText.small, modifier = Modifier.weight(1f))
                     }
                 }
             }

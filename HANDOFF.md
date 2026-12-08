@@ -100,7 +100,7 @@ Android en local.
   - `demo_section` (`THEME`…)
   - `demo_game` (booleano)
   - `demo_gamepad` (booleano)
-  - `demo_style` (`ARCADE`, `WAVES`, `FLAT`, `RPG`, `NEON`, `BEVEL`, `KEYCAP`, `HYBRID`, `SPIRAL`), `demo_theme` (`HOF`, `SNES`…) y `demo_anim` (por defecto `NONE` en las capturas)
+  - `demo_style` (`ARCADE`, `WAVES`, `FLAT`, `RPG`, `NEON`, `BEVEL`, `KEYCAP`, `HYBRID`, `SPIRAL`), `demo_theme` (`HOF`, `SNES`…), `demo_crt` (booleano) y `demo_anim` (por defecto `NONE` en las capturas)
 - Lanzar el workflow a mano (Run workflow) con la casilla "Hacer también las capturas" las genera:
   - 3 pantallas × 12 formatos: 16:9, 16:10, 4:3, 1:1, 8:7, 21:9 y 21:10, en horizontal y vertical.
   - Se publican en la rama **`capturas`**, que se sobrescribe en cada ejecución y no lanza compilaciones.
@@ -207,10 +207,11 @@ Probado solo en CI y en el emulador. Falta que el usuario confirme:
 14. Capturas a pantalla completa (izquierda/derecha o L1/R1), etiqueta NUEVO (3 días) y huecos
     de carátula mientras se lee el canal por primera vez. Falta revisarlo en 8:7 y 4:3 con una
     compilación con capturas.
-15. Tema "Recreativa" + paleta "HoF" (como la web del Sorteo HoF; los últimos de cada lista, no
-    son los de por defecto): fondo de la ciudad (`drawable-nodpi/fondo_hof.webp`, sin el logo),
-    Press Start 2P en títulos, marco `FrameKind.ARCADE`, líneas de tele encima (`pxCrtOverlay`,
-    se quitan con `Px.crt` en Ajustes → Temas).
+15. Tema "Patrulla" (`UiStyle.ARCADE`) + paleta "Patrulla" (`AppTheme.HOF`), como la web del
+    Sorteo HoF; los últimos de cada lista, no son los de por defecto. Fondo de la ciudad
+    (`drawable-nodpi/fondo_hof.webp`, sin el logo), Press Start 2P en títulos y botones (nunca por
+    debajo de 8 px reales), marco `FrameKind.ARCADE` con filo dorado. Efecto CRT (`pxCrtOverlay`:
+    líneas y esquinas oscuras) para cualquier tema: `Px.crt` null = lo del tema (Patrulla sí).
 
 ## Ideas descartadas por ahora (el usuario dijo que no, de momento)
 

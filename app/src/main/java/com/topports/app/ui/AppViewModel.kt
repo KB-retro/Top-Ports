@@ -257,7 +257,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Px.theme = AppTheme.fromName(null)
         Px.style = UiStyle.fromName(null)
         Px.anim = UiAnim.fromName(null)
-        Px.crt = true
+        Px.crt = null
         sounds = true
         RetroSound.enabled = true
         soundType = RetroSound.SoundType.SOFT
@@ -357,7 +357,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("uiStyle", style.name).apply()
     }
 
-    /** Líneas de tele antigua del tema Recreativa (como el botón CRT de la web del HoF). */
+    /** Efecto CRT en todos los temas (como el botón CRT de la web del HoF). */
     fun setCrt(on: Boolean) {
         Px.crt = on
         prefs.edit().putBoolean("crt", on).apply()

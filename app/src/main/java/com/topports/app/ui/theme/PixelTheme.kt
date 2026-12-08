@@ -207,16 +207,17 @@ enum class AppTheme(val label: String, val palette: PxPalette) {
             focus = c(0xFFB000),
         ),
     ),
-    // Los colores de la web del Sorteo HoF (Patrulla Retro): violeta muy oscuro, neón morado en
-    // los recuadros, títulos dorados, cian en campos y botones, y rosa en lo marcado (el "naranja"
+    // "Patrulla": los colores de la web del Sorteo HoF (Patrulla Retro): violeta muy oscuro, neón
+    // morado en los recuadros, títulos dorados, cian en campos y botones, y rosa en lo marcado (el "naranja"
     // es el color de lo elegido en toda la app: la pestaña activa de la web es rosa).
     HOF(
-        "HoF",
+        "Patrulla",
         PxPalette(
             black = c(0x000000), night = c(0x000000), navy = c(0x0C0822), navyDark = c(0x020617),
             purple = c(0xA855F7), darkGreen = c(0x16A34A), brown = c(0xD97706), darkGrey = c(0x475569),
             grey = c(0x94A3B8), white = c(0xF8FAFC), red = c(0xEF4444), orange = c(0xEC4899),
-            yellow = c(0xFDE68A), green = c(0x22C55E), blue = c(0x22D3EE), lavender = c(0xC4B5FD),
+            // Dorado más intenso que el de la web: títulos, secciones y filo de los recuadros.
+            yellow = c(0xFCD34D), green = c(0x22C55E), blue = c(0x22D3EE), lavender = c(0xC4B5FD),
             pink = c(0xEC4899),
             focus = c(0xFBBF24),
         ),
@@ -238,8 +239,19 @@ object Px {
     /** Animación al cambiar de pestaña, abrir un juego o abrir la app. */
     var anim by mutableStateOf(UiAnim.FADE)
 
-    /** Líneas de tele antigua del tema Recreativa (Ajustes → Temas, como el botón CRT de la web). */
-    var crt by mutableStateOf(true)
+    /**
+     * Efecto CRT (líneas de tele antigua) elegido en Ajustes → Temas para todos los temas; null =
+     * lo que traiga el tema (Patrulla lo lleva, los demás no).
+     */
+    var crt by mutableStateOf<Boolean?>(null)
+    val crtOn: Boolean get() = crt ?: style.spec.crt
+
+    /**
+     * Tamaño mínimo (sp) de Press Start 2P: 8 píxeles reales. Está dibujada sobre una cuadrícula
+     * de 8 px y por debajo se emborrona (pantallas de baja densidad como 640x480). Lo calcula
+     * [LimitFontScale] con la densidad de la pantalla.
+     */
+    var minPressStartSp by mutableFloatStateOf(0f)
 
     /** Tema: estilo de interfaz (letras, marcos, barras y fondo); se combina con cualquier paleta ([theme]). */
     var style by mutableStateOf(UiStyle.WAVES)
@@ -387,7 +399,7 @@ data class StyleSpec(
     val marker: String? = null,
     /** Títulos con brillo dorado y secciones con la letra de los títulos (web del HoF). */
     val glow: Boolean = false,
-    /** Líneas de tele antigua por encima de toda la app (se pueden quitar en Ajustes). */
+    /** Efecto CRT por defecto en este tema (se puede quitar, o poner en cualquier tema, en Ajustes). */
     val crt: Boolean = false,
 ) {
     /**
@@ -520,15 +532,16 @@ enum class UiStyle(val label: String, val description: String, val spec: StyleSp
         ),
     ),
     ARCADE(
-        "Recreativa",
-        "Como la web del Sorteo HoF: neón morado, títulos en letra de 8 bits, la ciudad de noche y líneas de tele antigua.",
+        "Patrulla",
+        "Como la web del Sorteo HoF de Patrulla Retro: neón morado y dorado, letra pixel de 8 bits, la ciudad de noche y efecto CRT.",
         StyleSpec(
             headFont = PressStartFont,
-            labelFont = FontFamily.SansSerif, labelWeight = FontWeight.Bold,
+            labelFont = PressStartFont,
             bodyFont = FontFamily.SansSerif, bodyFontRes = null,
-            // Press Start 2P es muy ancha: los títulos van más pequeños para caber lo mismo.
-            title = lineTitle(10.5f), heading = lineHeading(8.5f), label = lineLabel(12f),
-            tiny = lineTiny(10f), body = lineBody(15f), small = lineSmall(13.5f),
+            // Press Start 2P es muy ancha: va más pequeña para caber lo mismo (nunca por debajo de
+            // 8 píxeles reales, ver [Px.minPressStartSp]). Los textos largos, con la del sistema.
+            title = lineTitle(10.5f), heading = lineHeading(8.5f), label = lineLabel(7.6f),
+            tiny = lineTiny(6.6f), body = lineBody(15f), small = lineSmall(13.5f),
             headSpacing = 0.04f, uppercase = false, frame = FrameKind.ARCADE, stroke = 2.dp, radius = 8.dp,
             blocks = false, backdrop = Backdrop.CITY, marker = "▶", glow = true, crt = true,
         ),
@@ -563,15 +576,19 @@ fun String.pxCaps(): String = if (Px.style.spec.uppercase) uppercase() else this
 object PxText {
     private val s get() = Px.style.spec
 
+    /** Press Start 2P nunca por debajo de 8 píxeles reales ([Px.minPressStartSp]). */
+    private fun sized(font: FontFamily, t: TextSize): TextUnit =
+        if (font == PressStartFont && t.size.value < Px.minPressStartSp) Px.minPressStartSp.sp else t.size
+
     private fun head(t: TextSize) = TextStyle(
-        fontFamily = s.headFont, fontWeight = s.headWeight, fontSize = t.size, lineHeight = t.line,
+        fontFamily = s.headFont, fontWeight = s.headWeight, fontSize = sized(s.headFont, t), lineHeight = t.line,
         letterSpacing = s.headSpacing.em, color = Px.white,
         // Como los títulos de la web del HoF: brillo dorado alrededor.
         shadow = if (s.glow) androidx.compose.ui.graphics.Shadow(Px.yellow.copy(alpha = 0.55f), blurRadius = 10f) else null,
     )
 
     private fun label(t: TextSize) = TextStyle(
-        fontFamily = s.labelFont, fontWeight = s.labelWeight, fontSize = t.size, lineHeight = t.line, color = Px.white,
+        fontFamily = s.labelFont, fontWeight = s.labelWeight, fontSize = sized(s.labelFont, t), lineHeight = t.line, color = Px.white,
     )
 
     val title get() = head(s.title)
@@ -617,6 +634,7 @@ fun LimitFontScale(content: @Composable () -> Unit) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val limited = remember(density) {
         val scale = density.fontScale.coerceAtMost(MAX_FONT_SCALE)
+        Px.minPressStartSp = 8f / (density.density * scale)
         androidx.compose.ui.unit.Density(density.density, scale)
     }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides limited, content = content)
