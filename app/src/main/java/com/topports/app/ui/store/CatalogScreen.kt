@@ -221,9 +221,12 @@ fun CatalogScreen(vm: AppViewModel) {
             )
             // Siempre a la vista: dentro está también "Ocultar instalados".
             run {
-                val filtered = vm.systemFilter != null || vm.hideInstalled
+                // Con Favoritos puesto no se repite aquí (ya lo dice su botón, marcado): así la fila
+                // no se alarga al pulsarlo.
+                val system = vm.systemFilter?.takeIf { it != FAVORITES_FILTER }
+                val filtered = system != null || vm.hideInstalled
                 PixelButton(
-                    "Sistema: ${vm.systemFilter?.let { if (it == FAVORITES_FILTER) "★ Favoritos" else it } ?: "Todos"}" +
+                    "Sistema: ${system ?: "Todos"}" +
                         (if (vm.hideInstalled) " · sin instalados" else "") + " (Sel)",
                     onClick = { vm.systemPickerOpen = true },
                     color = if (filtered) Px.yellow else Px.navyDark,
