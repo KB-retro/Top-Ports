@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -182,14 +181,14 @@ fun CatalogScreen(vm: AppViewModel) {
 
     Column(Modifier.fillMaxSize()) {
         // Botón en lugar de campo de texto: así mover el mando no abre el teclado de Android.
-        val searchButtons: @Composable RowScope.() -> Unit = {
+        val searchButtons: @Composable (Modifier) -> Unit = { searchModifier ->
             PixelButton(
                 if (vm.search.isBlank()) "Buscar (Y)" else "Buscar: ${vm.search}",
                 onClick = { vm.searchOpen = true },
                 color = Px.navyDark,
                 textColor = if (vm.search.isBlank()) Px.grey else Px.yellow,
                 small = true,
-                modifier = Modifier.weight(1f),
+                modifier = searchModifier,
             )
             if (vm.search.isNotBlank()) {
                 PixelButton("X", onClick = { vm.search = "" }, color = Px.red, textColor = Px.white, small = true)
@@ -250,16 +249,17 @@ fun CatalogScreen(vm: AppViewModel) {
                 },
         ) {
             if (maxWidth >= 600.dp) {
-                // Horizontal: todo en una fila.
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    searchButtons()
+                // Horizontal: todo en una fila. "Buscar" se queda con lo que sobre, pero nunca más
+                // estrecho que su texto: si no cabe todo, se encogen todos por igual.
+                FitRow(Modifier.fillMaxWidth(), spacing = 8.dp, lineSpacing = 8.dp, grow = 0) {
+                    searchButtons(Modifier)
                     filterButtons()
                 }
             } else {
                 // Vertical: la búsqueda ocupa su propia fila y los demás botones van debajo.
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        searchButtons()
+                        searchButtons(Modifier.weight(1f))
                     }
                     FitRow(spacing = 8.dp, lineSpacing = 8.dp) {
                         filterButtons()

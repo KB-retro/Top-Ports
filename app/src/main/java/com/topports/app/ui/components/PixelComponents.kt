@@ -1100,6 +1100,9 @@ fun HeartButton(count: Int, mine: Boolean, onClick: () -> Unit, modifier: Modifi
  * poco todos por igual (hasta [minScale]) en vez de dejar uno o dos solos en la línea siguiente.
  * Solo si ni así caben pasan a otra línea, como en un FlowRow. Se encogen al dibujarse (no cambia
  * la letra): el foco, los toques y el mando siguen igual.
+ *
+ * [grow]: índice del botón que se estira para llenar lo que sobre de la línea (como "Buscar"),
+ * nunca por debajo de lo que mide su texto.
  */
 @Composable
 fun FitRow(
@@ -1108,18 +1111,32 @@ fun FitRow(
     lineSpacing: Dp = 8.dp,
     minScale: Float = 0.72f,
     align: Alignment.Horizontal = Alignment.Start,
+    grow: Int = -1,
     content: @Composable () -> Unit,
 ) {
     androidx.compose.ui.layout.Layout(content, modifier) { measurables, constraints ->
         val gap = spacing.roundToPx()
         val lineGap = lineSpacing.roundToPx()
-        val items = measurables.map { it.measure(androidx.compose.ui.unit.Constraints()) }
-        if (items.isEmpty()) return@Layout layout(constraints.minWidth, constraints.minHeight) {}
-        val natural = items.sumOf { it.width }
-        val gaps = gap * (items.size - 1)
+        if (measurables.isEmpty()) return@Layout layout(constraints.minWidth, constraints.minHeight) {}
+        val g = if (grow in measurables.indices) grow else -1
+        // Anchos naturales; el que crece se mide al final, cuando se sabe cuánto sobra.
+        val widths = measurables.mapIndexed { i, m ->
+            if (i == g) m.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity)
+            else -1
+        }.toMutableList()
+        val others = measurables.mapIndexed { i, m ->
+            if (i == g) null else m.measure(androidx.compose.ui.unit.Constraints())
+        }
+        others.forEachIndexed { i, p -> if (p != null) widths[i] = p.width }
+        val natural = widths.sum()
+        val gaps = gap * (measurables.size - 1)
         val avail = if (constraints.hasBoundedWidth) constraints.maxWidth else natural + gaps
         val scale = if (natural + gaps <= avail) 1f
         else ((avail - gaps).toFloat() / natural).coerceIn(minScale, 1f)
+        val extra = if (g >= 0 && scale == 1f) avail - natural - gaps else 0
+        val items = measurables.mapIndexed { i, m ->
+            others[i] ?: m.measure(androidx.compose.ui.unit.Constraints.fixedWidth(widths[i] + extra.coerceAtLeast(0)))
+        }
         // Reparto en líneas con los anchos ya encogidos.
         val lines = mutableListOf(mutableListOf<androidx.compose.ui.layout.Placeable>())
         var x = 0
